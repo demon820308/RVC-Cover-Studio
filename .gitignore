@@ -1,0 +1,7 @@
+runtime/
+models/
+data/
+studio.env
+__pycache__/
+*.pyc
+*.part
