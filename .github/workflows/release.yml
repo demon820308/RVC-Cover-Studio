@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check i18n keys
+        run: python scripts/check-i18n.py
+
+      - name: Read & verify version
+        id: ver
+        shell: pwsh
+        run: |
+          $conf = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          $ver = $conf.version
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+            if ($tag -ne "v$ver") {
+              throw "Tag $tag does not match src-tauri/tauri.conf.json version ($ver)."
+            }
+          }
+
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install tauri-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2
+
+      - name: Download uv.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "runtime/tools" | Out-Null
+          $zip = "$env:RUNNER_TEMP/uv.zip"
+          Invoke-WebRequest -Uri "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP/uv_ext" -Force
+          $uvExe = Get-ChildItem -Path "$env:RUNNER_TEMP/uv_ext" -Recurse -Filter "uv.exe" | Select-Object -First 1
+          if (-not $uvExe) { throw "uv.exe not found in downloaded archive." }
+          Copy-Item -Force $uvExe.FullName "runtime/tools/uv.exe"
+
+      - name: Build Tauri NSIS online installer
+        shell: pwsh
+        run: ./scripts/package-online.ps1
+
+      - name: Assemble portable zip & SHA256SUMS
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $relDir = "dist/release"
+          $stageDir = "dist/_portable_stage/YoYo-RVC-Studio"
+          New-Item -ItemType Directory -Force -Path $relDir, $stageDir, "$stageDir/runtime/tools" | Out-Null
+
+          Copy-Item -Force "src-tauri/target/release/bundle/nsis/YoYo-RVC-Studio_${ver}_x64-setup.exe" "$relDir/"
+
+          Copy-Item -Force "src-tauri/target/release/yoyo-rvc-studio.exe" "$stageDir/YoYo-RVC-Studio.exe"
+          Copy-Item -Force "LICENSE", "README.md", "README.zh-CN.md", "requirements.txt", "studio.env.example" "$stageDir/"
+          Copy-Item -Force "runtime/tools/uv.exe" "$stageDir/runtime/tools/uv.exe"
+          robocopy "app" "$stageDir/app" /E /XD __pycache__ /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy app failed with exit code $LASTEXITCODE" }
+          robocopy "assets" "$stageDir/assets" /E /XD readme /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy assets failed with exit code $LASTEXITCODE" }
+
+          $zipPath = "$relDir/YoYo-RVC-Studio_${ver}_x64-portable.zip"
+          Compress-Archive -Path $stageDir -DestinationPath $zipPath -CompressionLevel Optimal -Force
+          Remove-Item -Recurse -Force "dist/_portable_stage"
+
+          $files = Get-ChildItem -File $relDir | Sort-Object Name
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLower()
+            "$h  $($f.Name)"
+          }
+          Set-Content -Path "$relDir/SHA256SUMS.txt" -Value $lines -Encoding ASCII
+
+      - name: Upload workflow artifacts (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: YoYo-RVC-Studio-v${{ steps.ver.outputs.version }}
+          path: dist/release/*
+
+      - name: Create GitHub Release & upload assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: YoYo RVC Cover Studio ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/release/*
