@@ -33,9 +33,14 @@ def _get_mms_fa():
     return _BUNDLE_CACHE["cpu"]
 
 
-def _pick_device() -> torch.device:
+def _pick_device(device_mode: str = "auto") -> torch.device:
+    mode = str(device_mode or "auto").lower()
+    if mode == "cpu":
+        return torch.device("cpu")
     if not torch.cuda.is_available():
         return torch.device("cpu")
+    if mode == "cuda":
+        return torch.device("cuda")
     try:
         free_bytes, _ = torch.cuda.mem_get_info()
         if free_bytes >= MIN_CUDA_FREE_BYTES:
@@ -127,7 +132,7 @@ def _fmt_lrc_time(sec: float) -> str:
     return f"[{m:02d}:{s:05.2f}]"
 
 
-def align_lyrics_for_session(version_dir: Path, raw_lyrics: str | None = None) -> str:
+def align_lyrics_for_session(version_dir: Path, raw_lyrics: str | None = None, device_mode: str = "auto") -> str:
     """Run MMS_FA forced alignment on a session directory and return standard LRC text."""
     if raw_lyrics is None:
         sess_path = version_dir / "session.json"
@@ -148,7 +153,7 @@ def align_lyrics_for_session(version_dir: Path, raw_lyrics: str | None = None) -
         if bundle.sample_rate != 16000:
             wav = load_session_audio_16k(version_dir, target_sr=bundle.sample_rate)
         duration_sec = wav.shape[1] / bundle.sample_rate
-        device = _pick_device()
+        device = _pick_device(device_mode)
         try:
             emission = _infer_emission(model, wav, bundle.sample_rate, device)
         except RuntimeError as exc:
@@ -210,18 +215,22 @@ def align_lyrics_for_session(version_dir: Path, raw_lyrics: str | None = None) -
 
 
 if __name__ == "__main__":
+    import argparse
     import sys
 
-    if len(sys.argv) < 2:
-        print("Usage: python align_lyrics.py <version_dir> [--json]", file=sys.stderr)
-        sys.exit(1)
-    vdir = Path(sys.argv[1])
-    if "--json" in sys.argv[2:]:
+    parser = argparse.ArgumentParser(description="MMS_FA forced lyrics alignment")
+    parser.add_argument("version_dir", help="Cover or session directory")
+    parser.add_argument("--json", action="store_true", help="Read raw_lyrics JSON from stdin and emit JSON LRC")
+    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto", help="Compute device preference")
+    args = parser.parse_args()
+
+    vdir = Path(args.version_dir)
+    if args.json:
         payload = json.loads(sys.stdin.read() or "{}")
-        lrc = align_lyrics_for_session(vdir, raw_lyrics=payload.get("raw_lyrics") or None)
+        lrc = align_lyrics_for_session(vdir, raw_lyrics=payload.get("raw_lyrics") or None, device_mode=args.device)
         print(json.dumps({"lrc": lrc}, ensure_ascii=False))
     else:
-        lrc = align_lyrics_for_session(vdir)
+        lrc = align_lyrics_for_session(vdir, device_mode=args.device)
         out_path = vdir / "lyrics.lrc"
         out_path.write_text(lrc, encoding="utf-8")
         print(f"Saved {out_path} ({len(lrc.splitlines())} lines)")

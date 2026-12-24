@@ -42,6 +42,7 @@ COVER_RENAME_RE = re.compile(r"/api/studio/rvc/covers/([A-Za-z0-9_-]{4,64})/rena
 COVER_LIKE_RE = re.compile(r"/api/studio/rvc/covers/([A-Za-z0-9_-]{4,64})/like")
 STATIC_COVER_RE = re.compile(r"/covers/([A-Za-z0-9_-]+\.webp)")
 LOCALE_RE = re.compile(r"/locales/([A-Za-z0-9_-]+\.json)")
+JS_MOD_RE = re.compile(r"/js/([A-Za-z0-9_-]+\.js)")
 COVER_REMIX_RE = re.compile(r"/api/studio/rvc/covers/([A-Za-z0-9_-]{4,64})/remix")
 COVER_DEL_RE = re.compile(r"/api/studio/rvc/covers/([A-Za-z0-9_-]{4,64})")
 RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)")
@@ -92,6 +93,7 @@ def _open_in_file_manager(path: Path) -> None:
 INDEX_HTML_PATH = TOOLS_DIR / "rvc_studio_ui.html"
 STYLE_CSS_PATH = TOOLS_DIR / "style.css"
 I18N_JS_PATH = TOOLS_DIR / "i18n.js"
+JS_DIR = TOOLS_DIR / "js"
 LOCALES_DIR = TOOLS_DIR / "locales"
 
 
@@ -215,6 +217,19 @@ class Handler(BaseHTTPRequestHandler):
             if not I18N_JS_PATH.is_file():
                 return self._send_json(HTTPStatus.NOT_FOUND, {"error": "i18n script not found"})
             body = I18N_JS_PATH.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        mjs = JS_MOD_RE.fullmatch(p)
+        if mjs:
+            js_path = JS_DIR / mjs[1]
+            if not js_path.is_file():
+                return self._send_json(HTTPStatus.NOT_FOUND, {"error": "JS module not found"})
+            body = js_path.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/javascript; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
@@ -383,6 +398,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(HTTPStatus.CONFLICT, {"error": str(err)})
         if p == "/api/studio/rvc/cancel":
             return self._send_json(HTTPStatus.OK, {"ok": MGR.cancel_job()})
+        if p == "/api/studio/rvc/lyrics/align/cancel":
+            return self._send_json(HTTPStatus.OK, {"ok": MGR.cancel_align_job()})
 
         body = self._read_json()
         if body is None:
@@ -527,6 +544,10 @@ class Handler(BaseHTTPRequestHandler):
                     lowcut_hz=float(body.get("lowcut_hz") or 0.0),
                     comp=float(body.get("comp") or 0.0),
                     delay=float(body.get("delay") or 0.0),
+                    deesser=float(body.get("deesser") or 0.0),
+                    gate=float(body.get("gate") or 0.0),
+                    mud_db=float(body.get("mud_db") or 0.0),
+                    ducking=float(body.get("ducking") or 0.0),
                 )
                 return self._send_json(HTTPStatus.OK, res)
             except FileNotFoundError as err:
@@ -545,10 +566,14 @@ class Handler(BaseHTTPRequestHandler):
         m_align = COVER_LYRICS_ALIGN_RE.fullmatch(p)
         if m_align:
             try:
-                lrc = MGR.align_cover_lyrics(m_align[1], str(body.get("lyrics") or ""))
-                return self._send_json(HTTPStatus.OK, {"ok": True, "lyrics": lrc})
-            except Exception as err:
-                return self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(err)})
+                job = MGR.start_align_cover_lyrics(m_align[1], str(body.get("lyrics") or ""))
+                return self._send_json(HTTPStatus.ACCEPTED, {"ok": True, "align_job": job})
+            except FileNotFoundError as err:
+                return self._send_json(HTTPStatus.NOT_FOUND, {"error": str(err)})
+            except ValueError as err:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
+            except RuntimeError as err:
+                return self._send_json(HTTPStatus.CONFLICT, {"error": str(err)})
 
         m_ren = COVER_RENAME_RE.fullmatch(p)
         if m_ren:

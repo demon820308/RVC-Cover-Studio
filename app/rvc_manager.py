@@ -195,9 +195,12 @@ class RvcManager:
         self.voice_covers_dir.mkdir(parents=True, exist_ok=True)
 
         self._lock = threading.RLock()  # reentrant: _append_log() is called while already holding the lock
+        self._align_cond = threading.Condition(self._lock)
         self._wake_lock = threading.Lock()
         self._proc: Optional[subprocess.Popen[str]] = None
+        self._align_proc: Optional[subprocess.Popen[str]] = None
         self._cancelled = False
+        self._align_cancelled = False
         self._engine_sleeping_hint = False
         self._job_start_ts: float = 0.0
         self._job_end_ts: float = 0.0
@@ -220,6 +223,16 @@ class RvcManager:
             "elapsed_sec": 0.0,
             "eta_sec": None,
             "eta_scope": "",
+        }
+        self._align_job: dict[str, Any] = {
+            "active": False,
+            "cover_id": "",
+            "device_mode": "",
+            "stage": "",
+            "message": "",
+            "error": "",
+            "started_at": 0,
+            "finished_at": 0,
         }
 
     def venv_python(self) -> Path:
@@ -335,6 +348,7 @@ class RvcManager:
             elif self._job_start_ts > 0 and self._job_end_ts >= self._job_start_ts:
                 job_copy["elapsed_sec"] = round(self._job_end_ts - self._job_start_ts, 1)
                 job_copy["eta_sec"] = 0.0 if job_copy.get("stage") == "done" else None
+            align_copy = dict(self._align_job)
         sep = self.models_root / "separator"
         separator_models = {
             group: {key: (sep / fname).is_file() for key, fname in items.items()}
@@ -355,6 +369,7 @@ class RvcManager:
             "pretrained_bases": self.pretrained_bases_status(),
             "system": self.get_system_stats(),
             "job": job_copy,
+            "align_job": align_copy,
         }
 
     def _dir_size_bytes(self, root: Path) -> int:
@@ -770,6 +785,10 @@ class RvcManager:
                 "lowcut_hz": float(meta.get("lowcut_hz") or 0.0),
                 "comp": float(meta.get("comp") or 0.0),
                 "delay": float(meta.get("delay") or 0.0),
+                "deesser": float(meta.get("deesser") or 0.0),
+                "gate": float(meta.get("gate") or 0.0),
+                "mud_db": float(meta.get("mud_db") or 0.0),
+                "ducking": float(meta.get("ducking") or 0.0),
                 "audio_url": f"/api/studio/rvc/covers/{d.name}/audio",
                 "cover_url": f"/api/studio/rvc/covers/{d.name}/cover",
                 "has_lyrics": (d / "lyrics.lrc").is_file(),
@@ -893,39 +912,117 @@ class RvcManager:
             raise FileNotFoundError("翻唱记录不存在")
         _atomic_write_bytes(d / "lyrics.lrc", str(text or "").encode("utf-8"))
 
-    def align_cover_lyrics(self, cover_id: str, raw_lyrics: str) -> str:
+    def _build_align_cmd_and_env(self, cover_dir: Path, device_mode: str) -> tuple[list[str], dict[str, str]]:
+        script = TOOLS_DIR / "align_lyrics.py"
+        py = self.venv_python()
+        if not py.is_file():
+            py = Path(sys.executable)
+        cmd = [str(py), str(script), str(cover_dir), "--json", "--device", device_mode]
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        if device_mode == "cpu":
+            # Prevent PyTorch from even creating a CUDA context while a GPU job is running.
+            env["CUDA_VISIBLE_DEVICES"] = ""
+        return cmd, env
+
+    def cancel_align_job(self) -> bool:
+        with self._lock:
+            if not self._align_job["active"]:
+                return False
+            self._align_cancelled = True
+            proc = self._align_proc
+        if proc is not None:
+            _kill_process_tree(proc)
+        return True
+
+    def start_align_cover_lyrics(self, cover_id: str, raw_lyrics: str) -> dict[str, Any]:
         d = self._cover_dir(cover_id)
         if d is None:
             raise FileNotFoundError("翻唱记录不存在")
         text = str(raw_lyrics or "").strip()
         if not text:
             raise ValueError("请先输入或粘贴歌词文本")
-        script = TOOLS_DIR / "align_lyrics.py"
-        py = self.venv_python()
-        if not py.is_file():
-            py = Path(sys.executable)
-        self._append_log(f"开始 AI 歌词打轴：{cover_id}")
-        proc = subprocess.run(
-            [str(py), str(script), str(d), "--json"],
-            input=json.dumps({"raw_lyrics": text}, ensure_ascii=False),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=300,
-        )
-        if proc.returncode != 0:
-            err = (proc.stderr or proc.stdout or "").strip().splitlines()
-            msg = err[-1] if err else f"打轴失败（退出码 {proc.returncode}）"
-            self._append_log(f"AI 歌词打轴失败：{msg}")
-            raise RuntimeError(msg)
-        payload = json.loads(proc.stdout.strip().splitlines()[-1])
-        lrc = str(payload.get("lrc") or "")
-        if not lrc.strip():
-            raise RuntimeError("打轴返回空结果")
-        self.save_cover_lyrics(cover_id, lrc)
-        self._append_log(f"AI 歌词打轴完成：{cover_id}（{len(lrc.splitlines())} 行）")
-        return lrc
+
+        with self._lock:
+            if self._align_job["active"]:
+                raise RuntimeError("当前已有正在进行的歌词打轴任务，请等待完成或先取消。")
+            device_mode = "cpu" if self._job["active"] else "auto"
+            now = int(time.time())
+            self._align_cancelled = False
+            self._align_job = {
+                "active": True,
+                "cover_id": cover_id,
+                "device_mode": device_mode,
+                "stage": "aligning",
+                "message": "CPU 错峰对齐中..." if device_mode == "cpu" else "对齐中...",
+                "error": "",
+                "started_at": now,
+                "finished_at": 0,
+            }
+            snapshot = dict(self._align_job)
+
+        def _runner() -> None:
+            cmd, env = self._build_align_cmd_and_env(d, device_mode)
+            mode_note = "CPU 错峰" if device_mode == "cpu" else "自动设备"
+            self._append_log(f"开始异步 AI 歌词打轴：{cover_id}（{mode_note}）")
+            popen_kwargs: dict[str, Any] = {
+                "stdin": subprocess.PIPE,
+                "stdout": subprocess.PIPE,
+                "stderr": subprocess.PIPE,
+                "text": True,
+                "encoding": "utf-8",
+                "errors": "replace",
+                "env": env,
+            }
+            if os.name == "nt":
+                popen_kwargs["creationflags"] = 0x08000000
+            try:
+                proc = subprocess.Popen(cmd, **popen_kwargs)
+                with self._lock:
+                    self._align_proc = proc
+                stdout, stderr = proc.communicate(input=json.dumps({"raw_lyrics": text}, ensure_ascii=False), timeout=300)
+                with self._lock:
+                    cancelled = self._align_cancelled
+                    self._align_proc = None
+                if cancelled:
+                    self._append_log(f"AI 歌词打轴已取消：{cover_id}")
+                    with self._align_cond:
+                        self._align_job.update({"active": False, "stage": "cancelled", "message": "已取消", "error": "", "finished_at": int(time.time())})
+                        self._align_cond.notify_all()
+                    return
+                if proc.returncode != 0:
+                    err_lines = (stderr or stdout or "").strip().splitlines()
+                    msg = err_lines[-1] if err_lines else f"打轴失败（退出码 {proc.returncode}）"
+                    self._append_log(f"AI 歌词打轴失败：{msg}")
+                    with self._align_cond:
+                        self._align_job.update({"active": False, "stage": "error", "message": msg, "error": msg, "finished_at": int(time.time())})
+                        self._align_cond.notify_all()
+                    return
+                payload = json.loads((stdout or "").strip().splitlines()[-1])
+                lrc = str(payload.get("lrc") or "")
+                if not lrc.strip():
+                    raise RuntimeError("打轴返回空结果")
+                self.save_cover_lyrics(cover_id, lrc)
+                self._append_log(f"AI 歌词打轴完成：{cover_id}（{len(lrc.splitlines())} 行）")
+                with self._align_cond:
+                    self._align_job.update({"active": False, "stage": "done", "message": "完成", "error": "", "finished_at": int(time.time())})
+                    self._align_cond.notify_all()
+            except Exception as exc:
+                with self._lock:
+                    cancelled = self._align_cancelled
+                    proc_ref = self._align_proc
+                    self._align_proc = None
+                if proc_ref is not None:
+                    _kill_process_tree(proc_ref)
+                stage = "cancelled" if cancelled else "error"
+                msg = "已取消" if cancelled else str(exc)
+                self._append_log(f"AI 歌词打轴{msg}")
+                with self._align_cond:
+                    self._align_job.update({"active": False, "stage": stage, "message": msg, "error": "" if cancelled else msg, "finished_at": int(time.time())})
+                    self._align_cond.notify_all()
+
+        threading.Thread(target=_runner, daemon=True).start()
+        return snapshot
 
     def rename_cover(self, cover_id: str, title: str) -> dict[str, Any]:
         d = self._cover_dir(cover_id)
@@ -971,6 +1068,10 @@ class RvcManager:
         lowcut_hz: float = 0.0,
         comp: float = 0.0,
         delay: float = 0.0,
+        deesser: float = 0.0,
+        gate: float = 0.0,
+        mud_db: float = 0.0,
+        ducking: float = 0.0,
     ) -> dict[str, Any]:
         if not SAFE_ID_RE.fullmatch(cover_id):
             raise ValueError("无效的翻唱 ID")
@@ -993,6 +1094,10 @@ class RvcManager:
         lc_hz = max(0.0, min(160.0, float(lowcut_hz)))
         comp_amt = max(0.0, min(1.0, float(comp)))
         dly_mix = max(0.0, min(0.4, float(delay)))
+        deess_amt = max(0.0, min(1.0, float(deesser)))
+        gate_amt = max(0.0, min(1.0, float(gate)))
+        mud = max(-4.0, min(4.0, float(mud_db)))
+        duck_amt = max(0.0, min(1.0, float(ducking)))
 
         meta_path = cover_dir / "meta.json"
         meta: dict[str, Any] = {}
@@ -1007,6 +1112,31 @@ class RvcManager:
         if voc_dry_path.is_file():
             dry_arr, sr_v = sf.read(str(voc_dry_path), dtype="float32", always_2d=False)
             dry = np.mean(dry_arr, axis=1).astype(np.float32) if dry_arr.ndim > 1 else np.asarray(dry_arr, dtype=np.float32)
+            # Soft downward expander / breath & noise gate (max ~12 dB reduction)
+            if gate_amt > 0.01 and dry.size >= 256:
+                hop = max(64, int(0.010 * sr_v))
+                n_blk = int(math.ceil(dry.size / hop))
+                pad_n = n_blk * hop - dry.size
+                d_pad = np.pad(dry, (0, pad_n)) if pad_n > 0 else dry
+                rms_blk = np.sqrt(np.mean(d_pad.reshape(n_blk, hop) ** 2, axis=1) + 1e-12)
+                active_rms = float(np.percentile(rms_blk[rms_blk > 1e-4], 75)) if np.any(rms_blk > 1e-4) else 0.0
+                if active_rms > 1e-5:
+                    thr = max(1e-4, active_rms * (0.04 + 0.14 * gate_amt))
+                    min_gain = 10.0 ** ((-12.0 * gate_amt) / 20.0)
+                    ratio = np.minimum(rms_blk / thr, 1.0)
+                    g_blk = np.clip(np.power(ratio, 1.2 * gate_amt), min_gain, 1.0).astype(np.float32)
+                    hop_ms = (hop / float(sr_v)) * 1000.0
+                    atk_c = 1.0 - math.exp(-hop_ms / 5.0)
+                    rel_c = 1.0 - math.exp(-hop_ms / 90.0)
+                    sm_g = np.empty_like(g_blk)
+                    g = float(g_blk[0])
+                    for i in range(g_blk.size):
+                        tgt = float(g_blk[i])
+                        g += (tgt - g) * (atk_c if tgt > g else rel_c)
+                        sm_g[i] = g
+                    centers = np.arange(n_blk, dtype=np.float32) * hop + hop * 0.5
+                    g_env = np.interp(np.arange(dry.size, dtype=np.float32), centers, sm_g).astype(np.float32)
+                    dry = (dry * g_env).astype(np.float32)
             # Zero-phase high-pass low-cut (removes low rumble/muddiness)
             if lc_hz > 1.0 and dry.size >= 256:
                 spec = np.fft.rfft(dry)
@@ -1014,6 +1144,13 @@ class RvcManager:
                 hw = np.clip((freqs - lc_hz * 0.75) / max(lc_hz * 0.5, 20.0), 0.0, 1.0)
                 hw = hw * hw * (3.0 - 2.0 * hw)
                 dry = np.fft.irfft(spec * hw.astype(np.float32), n=dry.size).astype(np.float32)
+            # Zero-phase low-mid mud/body bell EQ centered at 320 Hz
+            if abs(mud) > 0.01 and dry.size >= 256:
+                spec = np.fft.rfft(dry)
+                freqs = np.maximum(np.fft.rfftfreq(dry.size, d=1.0 / sr_v), 1e-3)
+                oct_dist = np.log2(freqs / 320.0)
+                bell = np.exp(-0.5 * (oct_dist / 0.45) ** 2)
+                dry = np.fft.irfft(spec * np.power(10.0, (mud * bell) / 20.0).astype(np.float32), n=dry.size).astype(np.float32)
             # Zero-phase high-shelf presence EQ (1.5-4.5 kHz smooth ramp)
             if abs(pres_db) > 0.01 and dry.size >= 256:
                 spec = np.fft.rfft(dry)
@@ -1021,6 +1158,40 @@ class RvcManager:
                 w = np.clip((freqs - 1500.0) / 3000.0, 0.0, 1.0)
                 w = w * w * (3.0 - 2.0 * w)
                 dry = np.fft.irfft(spec * np.power(10.0, (pres_db * w) / 20.0).astype(np.float32), n=dry.size).astype(np.float32)
+            # Split-band dynamic de-esser (5.2-10 kHz, up to ~10 dB reduction) after presence EQ and before comp/reverb/delay
+            if deess_amt > 0.01 and dry.size >= 256 and sr_v > 21000:
+                spec = np.fft.rfft(dry)
+                freqs = np.fft.rfftfreq(dry.size, d=1.0 / sr_v)
+                lo = np.clip((freqs - 4800.0) / 800.0, 0.0, 1.0)
+                hi = np.clip((10600.0 - freqs) / 1200.0, 0.0, 1.0)
+                sib_mask = (lo * lo * (3.0 - 2.0 * lo)) * (hi * hi * (3.0 - 2.0 * hi))
+                sib = np.fft.irfft(spec * sib_mask.astype(np.float32), n=dry.size).astype(np.float32)
+                hop = max(64, int(0.010 * sr_v))
+                n_blk = int(math.ceil(dry.size / hop))
+                pad_n = n_blk * hop - dry.size
+                dry_pad = np.pad(dry, (0, pad_n)) if pad_n > 0 else dry
+                sib_pad = np.pad(sib, (0, pad_n)) if pad_n > 0 else sib
+                dry_rms_blk = np.sqrt(np.mean(dry_pad.reshape(n_blk, hop) ** 2, axis=1) + 1e-12)
+                active_rms = float(np.percentile(dry_rms_blk[dry_rms_blk > 1e-4], 75)) if np.any(dry_rms_blk > 1e-4) else 0.0
+                if active_rms > 1e-5:
+                    sib_rms = np.sqrt(np.mean(sib_pad.reshape(n_blk, hop) ** 2, axis=1) + 1e-12)
+                    thr = max(1e-3, active_rms * (0.34 - 0.16 * deess_amt))
+                    over = np.maximum(sib_rms / thr, 1.0)
+                    min_gain = 10.0 ** ((-10.0 * deess_amt) / 20.0)
+                    slope = 1.0 - 1.0 / (1.0 + 4.0 * deess_amt)
+                    sib_g_blk = np.clip(np.power(over, -slope), min_gain, 1.0).astype(np.float32)
+                    hop_ms = (hop / float(sr_v)) * 1000.0
+                    atk_c = 1.0 - math.exp(-hop_ms / 4.0)
+                    rel_c = 1.0 - math.exp(-hop_ms / 45.0)
+                    sm_g = np.empty_like(sib_g_blk)
+                    g = float(sib_g_blk[0])
+                    for i in range(sib_g_blk.size):
+                        tgt = float(sib_g_blk[i])
+                        g += (tgt - g) * (atk_c if tgt < g else rel_c)
+                        sm_g[i] = g
+                    centers = np.arange(n_blk, dtype=np.float32) * hop + hop * 0.5
+                    sib_g = np.interp(np.arange(dry.size, dtype=np.float32), centers, sm_g).astype(np.float32)
+                    dry = (dry - sib * (1.0 - sib_g)).astype(np.float32)
             # Block-RMS gentle downward compressor with capped makeup gain
             if comp_amt > 0.01 and dry.size >= 256:
                 blk = max(64, int(0.010 * sr_v))
@@ -1123,6 +1294,31 @@ class RvcManager:
                     back = np.repeat(back, 2, axis=1)
                 blen = min(min_len, len(back))
                 bed[:blen] += back[:blen] * (10.0 ** (back_db / 20.0))
+        # Sidechain vocal ducking: gently lowers instrumental+backing while vocal is active (up to ~4.5 dB)
+        if duck_amt > 0.01 and min_len >= 256:
+            v_mono = np.mean(voc[:min_len], axis=1).astype(np.float32)
+            hop = max(64, int(0.010 * sr_v))
+            n_blk = int(math.ceil(min_len / hop))
+            pad_n = n_blk * hop - min_len
+            v_pad = np.pad(v_mono, (0, pad_n)) if pad_n > 0 else v_mono
+            v_rms = np.sqrt(np.mean(v_pad.reshape(n_blk, hop) ** 2, axis=1) + 1e-12)
+            active_rms = float(np.percentile(v_rms[v_rms > 1e-4], 75)) if np.any(v_rms > 1e-4) else 0.0
+            if active_rms > 1e-5:
+                thr = max(1e-3, active_rms * 0.25)
+                over = np.clip((v_rms - thr) / max(active_rms * 0.75, 1e-4), 0.0, 1.0)
+                d_db = (-4.5 * duck_amt * over).astype(np.float32)
+                hop_ms = (hop / float(sr_v)) * 1000.0
+                atk_c = 1.0 - math.exp(-hop_ms / 15.0)
+                rel_c = 1.0 - math.exp(-hop_ms / 180.0)
+                sm_db = np.empty_like(d_db)
+                g_db = float(d_db[0])
+                for i in range(d_db.size):
+                    tgt = float(d_db[i])
+                    g_db += (tgt - g_db) * (atk_c if tgt < g_db else rel_c)
+                    sm_db[i] = g_db
+                centers = np.arange(n_blk, dtype=np.float32) * hop + hop * 0.5
+                duck_g = np.power(10.0, np.interp(np.arange(min_len, dtype=np.float32), centers, sm_db) / 20.0).astype(np.float32)
+                bed = bed * duck_g[:, None]
         mixed = bed + voc[:min_len] * (10.0 ** (voc_db / 20.0))
         abs_peak = np.max(np.abs(mixed), axis=1)
         ceiling = 0.89  # ~ -1 dBFS ceiling
@@ -1160,6 +1356,10 @@ class RvcManager:
         meta["lowcut_hz"] = round(lc_hz, 1)
         meta["comp"] = round(comp_amt, 3)
         meta["delay"] = round(dly_mix, 3)
+        meta["deesser"] = round(deess_amt, 3)
+        meta["gate"] = round(gate_amt, 3)
+        meta["mud_db"] = round(mud, 2)
+        meta["ducking"] = round(duck_amt, 3)
         meta["duration_seconds"] = round(min_len / float(sr_v), 2)
         _atomic_write_json(meta_path, meta)
         return {
@@ -1173,6 +1373,10 @@ class RvcManager:
             "lowcut_hz": meta["lowcut_hz"],
             "comp": meta["comp"],
             "delay": meta["delay"],
+            "deesser": meta["deesser"],
+            "gate": meta["gate"],
+            "mud_db": meta["mud_db"],
+            "ducking": meta["ducking"],
         }
 
     def delete_cover(self, cover_id: str) -> bool:
@@ -1204,6 +1408,22 @@ class RvcManager:
         on_done=None,
     ) -> None:
         try:
+            if kind in ("train", "convert", "analyze"):
+                deadline = time.monotonic() + 60.0
+                with self._align_cond:
+                    while self._align_job["active"] and self._align_job.get("device_mode") != "cpu" and not self._cancelled:
+                        rem = deadline - time.monotonic()
+                        if rem <= 0:
+                            break
+                        self._job.update({"stage": "waiting_vram", "progress": 0.01, "message": "等待当前歌词打轴释放显存..."})
+                        self._align_cond.wait(timeout=min(0.5, rem))
+                if self._cancelled:
+                    now = time.time()
+                    with self._lock:
+                        self._job_end_ts = now
+                        self._job.update({"active": False, "stage": "cancelled", "message": "任务已取消", "finished_at": int(now), "eta_sec": None})
+                    return
+
             if sleep_engine and self.update_bridge_url and self.engine_state() == "running":
                 with self._lock:
                     self._job.update({"stage": "sleep", "progress": 0.02, "message": "正在释放主引擎显存..."})
