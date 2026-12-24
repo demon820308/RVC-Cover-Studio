@@ -1,0 +1,3192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title data-i18n="app.title">YoYo 人声训练与翻唱工作台</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="app-wrap">
+  <!-- 1. Left Rail (Full Height) -->
+  <aside class="rail" id="left-rail">
+      <div class="rail-head">
+        <div class="brand">
+          <img src="/favicon.png" alt="YoYo" onerror="this.style.display='none'">
+          <span>YoYo RVC</span>
+        </div>
+        <button type="button" class="ico-btn" id="btn-rail-toggle" data-i18n-title="nav.toggleRail" title="收起/展开侧边栏">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3" width="15" height="14" rx="4"/><line x1="7.5" y1="3" x2="7.5" y2="17"/></svg>
+        </button>
+      </div>
+
+      <button type="button" class="rail-model-btn" id="btn-rail-model" data-i18n-title="nav.railModelTitle" title="切换至翻唱面板选择音色">
+        <span class="rail-model-ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>
+        </span>
+        <div class="rail-model-meta rail-lbl">
+          <span class="rail-model-name" id="rail-model-name" data-i18n="nav.noModel">暂无音色模型</span>
+          <span class="rail-model-sub" id="rail-model-sub" data-i18n="nav.noModelSub">点击去选择或训练</span>
+        </div>
+        <span class="rail-lbl rail-model-chev" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+      </button>
+
+      <nav class="rail-nav">
+        <button type="button" class="rail-btn active" data-nav="convert" data-i18n-title="nav.convert" title="全曲翻唱">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"/></svg>
+          <span class="rail-lbl" data-i18n="nav.convert">全曲翻唱</span>
+        </button>
+        <button type="button" class="rail-btn" data-nav="train" data-i18n-title="nav.trainTitle" title="音色训练与模型库">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          <span class="rail-lbl" data-i18n="nav.train">音色训练</span>
+        </button>
+        <button type="button" class="rail-btn" id="btn-logs-open" data-i18n-title="nav.logs" title="运行日志">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+          <span class="rail-lbl" data-i18n="nav.logs">运行日志</span>
+        </button>
+        <button type="button" class="rail-btn" id="btn-settings-open" data-i18n-title="nav.settings" title="设置">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <span class="rail-lbl" data-i18n="nav.settings">设置</span>
+        </button>
+      </nav>
+
+      <div class="pop-wrap" style="display:flex;flex-direction:column;gap:6px">
+        <button type="button" class="rail-status-pill" id="btn-status-pill" data-i18n-title="nav.statusTitle" title="环境与硬件状态">
+          <span class="dot" id="env-dot"></span>
+          <span class="rail-lbl" id="env-lbl" data-i18n="nav.statusChecking">检测环境中...</span>
+        </button>
+      </div>
+    </aside>
+
+  <!-- Right Main Stack: Panes + Bottom Player -->
+  <div class="app-main">
+    <div class="panes">
+    <!-- 2. Left-Center Creation / Training Panel -->
+    <section class="panel create-panel">
+      <div class="create-top">
+        <div class="seg-tabs" role="tablist">
+          <button type="button" class="seg-tab active" data-tab="convert" data-i18n="nav.convert">全曲翻唱</button>
+          <button type="button" class="seg-tab" data-tab="train" data-i18n="nav.train">音色训练</button>
+        </div>
+        <button type="button" id="btn-install" class="btn sm primary" data-i18n="btn.installWeights" hidden>下载缺失权重</button>
+      </div>
+
+      <div class="create-scroll">
+        <!-- Convert Form -->
+        <div id="pane-convert" style="display:flex;flex-direction:column;gap:11px">
+          <div class="presets" id="conv-presets">
+            <button type="button" class="preset active" data-preset="balanced" data-i18n="preset.balanced">自然均衡</button>
+            <button type="button" class="preset" data-preset="similar" data-i18n="preset.similar">更像原声</button>
+            <button type="button" class="preset" data-preset="airy" data-i18n="preset.airy">清澈抒情</button>
+            <button type="button" class="preset" data-preset="dry" data-i18n="preset.dry">干声直出</button>
+          </div>
+          <div id="conv-preset-hint" class="hint" style="margin-top:-4px" data-i18n="preset.balancedHint">均衡设置，适合大多数流行歌；不影响移调，可随时微调。</div>
+
+          <div class="box-card">
+            <div id="conv-drop" class="drop">
+              <strong id="conv-file-title" data-i18n="convert.dropTitle">点击选择或拖拽目标歌曲到这里</strong>
+              <small id="conv-file-label" data-i18n="convert.dropSub">支持 .wav / .mp3 / .flac / .m4a / .ogg</small>
+              <input id="conv-file" type="file" accept=".wav,.mp3,.flac,.m4a,.ogg,audio/*" hidden>
+            </div>
+            <div class="range-pill">
+              <span id="range-hint" style="flex:1;min-width:140px" data-i18n="convert.rangeNeedModel">选择模型后可检测歌曲音域</span>
+              <div style="display:flex;gap:5px">
+                <button id="btn-apply-pitch" class="btn sm primary" type="button" data-i18n="btn.applyPitch" hidden>应用移调</button>
+                <button id="btn-analyze-song" class="btn sm" type="button" data-i18n="btn.analyzeSong">检测音域</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="box-card">
+            <div class="field">
+              <label for="conv-model" data-i18n="convert.modelLabel">音色模型</label>
+              <select id="conv-model"></select>
+            </div>
+            <div class="row">
+              <div class="field">
+                <label for="conv-pitch" data-i18n="convert.pitchLabel">移调（半音）</label>
+                <select id="conv-pitch">
+                  <option value="auto" data-i18n="convert.pitchAuto" hidden disabled>自动甜区移调</option>
+                  <option value="0" data-i18n="convert.pitchOriginal" selected>原调 (0)</option>
+                  <option value="custom" data-i18n="convert.pitchCustom">自定义半音...</option>
+                </select>
+              </div>
+              <div id="conv-pitch-custom-wrap" class="field" style="max-width:96px" hidden>
+                <label for="conv-pitch-custom" data-i18n="convert.pitchCustomVal">半音值</label>
+                <input id="conv-pitch-custom" type="number" min="-24" max="24" value="0">
+              </div>
+            </div>
+            <div class="field">
+              <label for="conv-cross-gender" data-i18n="convert.crossGender">跨性别优化模式</label>
+              <select id="conv-cross-gender">
+                <option value="off" data-i18n="convert.crossOff">关闭（通用）</option>
+                <option value="f2m" data-i18n="convert.crossF2M">女唱男（共振峰 +2.0）</option>
+                <option value="m2f" data-i18n="convert.crossM2F">男唱女（共振峰 -2.0）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="box-card">
+            <div class="slider-row">
+              <label for="conv-reverb"><span data-i18n="convert.reverb">人声混响</span><span id="val-reverb">0.15</span></label>
+              <input id="conv-reverb" type="range" min="0" max="0.6" step="0.05" value="0.15">
+            </div>
+            <div class="slider-row">
+              <label for="conv-gain"><span data-i18n="convert.gain">人声增益 (dB)</span><span id="val-gain">0</span></label>
+              <input id="conv-gain" type="range" min="-6" max="6" step="0.5" value="0">
+            </div>
+            <details style="border-top:1px solid var(--border);padding-top:8px">
+              <summary data-i18n="convert.advanced">高级参数（索引 / 清音保护 / 去和声）</summary>
+              <div style="display:flex;flex-direction:column;gap:9px;margin-top:9px">
+                <div class="slider-row">
+                  <label for="conv-index"><span data-i18n="convert.indexRate">索引检索权重</span><span id="val-index">0.65</span></label>
+                  <input id="conv-index" type="range" min="0" max="1" step="0.05" value="0.65">
+                </div>
+                <div class="slider-row">
+                  <label for="conv-protect"><span data-i18n="convert.protect">清音保护</span><span id="val-protect">0.33</span></label>
+                  <input id="conv-protect" type="range" min="0" max="0.5" step="0.01" value="0.33">
+                </div>
+                <div class="field">
+                  <label for="conv-karaoke-model" data-i18n="convert.karaokeModel">去和声模型</label>
+                  <select id="conv-karaoke-model">
+                    <option value="gabox" data-i18n="convert.karaokeGabox" selected>Gabox 新版（默认 · 切得干净）</option>
+                    <option value="aufr33_viperx" data-i18n="convert.karaokeViper">aufr33/viperx（经典稳健）</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="conv-dereverb-model" data-i18n="convert.dereverbModel">去混响模型</label>
+                  <select id="conv-dereverb-model">
+                    <option value="less_aggressive" data-i18n="convert.dereverbLess" selected>anvuew 保守版（护气声）</option>
+                    <option value="anvuew" data-i18n="convert.dereverbStd">anvuew 标准版（重混响）</option>
+                  </select>
+                </div>
+                <button type="button" id="btn-dl-sep-opt" class="btn sm primary" data-i18n="btn.downloadOptional" hidden>下载所选模型</button>
+                <div class="checks">
+                  <label><input id="conv-smooth-f0" type="checkbox"> <span data-i18n="convert.smoothF0">F0 平滑（减少颤音/破音电音）</span></label>
+                  <label><input id="conv-no-karaoke" type="checkbox"> <span data-i18n="convert.noKaraoke">跳过和声剥离</span></label>
+                  <label><input id="conv-no-dereverb" type="checkbox"> <span data-i18n="convert.noDereverb">跳过目标曲去混响</span></label>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Train Form -->
+        <div id="pane-train" hidden style="display:flex;flex-direction:column;gap:11px">
+          <div class="box-card">
+            <div class="row">
+              <div class="field">
+                <label for="train-name" data-i18n="train.nameLabel">模型名称</label>
+                <input id="train-name" type="text" data-i18n-placeholder="train.namePlaceholder" placeholder="例如：任然 / 我的声线">
+              </div>
+              <div class="field" style="max-width:110px">
+                <label for="train-epochs" data-i18n="train.epochsLabel">轮数 (0=自动)</label>
+                <input id="train-epochs" type="number" min="0" max="500" value="0">
+              </div>
+            </div>
+            <div class="row">
+              <div class="field" style="max-width:110px">
+                <label for="train-sr" data-i18n="train.srLabel">采样率</label>
+                <select id="train-sr">
+                  <option value="48000" data-i18n="train.sr48k">48k 高清</option>
+                  <option value="40000" data-i18n="train.sr40k">40k 标准</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="train-base" data-i18n="train.baseLabel">预训练底模</label>
+                <select id="train-base">
+                  <option value="auto" data-i18n="train.baseAuto">自动推荐（优先 KLM）</option>
+                  <option value="klm43_x3" data-i18n="train.baseKlm">KLM 4.3 X3（唱歌优先）</option>
+                  <option value="titan" data-i18n="train.baseTitan">TITAN-Medium（通用）</option>
+                  <option value="lj1995" data-i18n="train.baseLj">官方原版 v2（40k 兜底）</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" id="btn-dl-base-opt" class="btn sm primary" data-i18n="btn.downloadOptional" hidden>下载所选模型</button>
+          </div>
+
+          <div id="train-drop" class="drop">
+            <strong data-i18n="train.dropTitle">点击选择或拖拽参考歌曲（支持多选）</strong>
+            <small data-i18n="train.dropSub">自动 3 阶段人声分离与去混响并缓存干声</small>
+            <input id="train-files" type="file" accept=".wav,.mp3,.flac,.m4a,.ogg,audio/*" multiple hidden>
+          </div>
+          <button type="button" id="btn-open-rec" class="rec-trigger">
+            <span class="rec-trigger-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            </span>
+            <span class="rec-trigger-txt">
+              <strong data-i18n="train.recordBtn">录制自己的声音（内置 5 段引导稿）</strong>
+              <small data-i18n="train.recordBtnSub">无需找素材 · 48kHz 无损直录 · 自动适配纯人声训练</small>
+            </span>
+          </button>
+          <div id="train-chips" class="chips"></div>
+
+          <div class="box-card">
+            <div class="checks">
+              <label><input id="train-skip-vocal-sep" type="checkbox"> <span data-i18n="train.skipVocalSep">跳过伴奏分离（纯人声/录音素材）</span></label>
+              <label><input id="train-no-karaoke" type="checkbox"> <span data-i18n="train.noKaraoke">跳过和声剥离（纯单人干声）</span></label>
+              <label><input id="train-no-dereverb" type="checkbox"> <span data-i18n="train.noDereverb">跳过去混响（干棚录音）</span></label>
+            </div>
+          </div>
+
+          <div class="box-card">
+            <details>
+              <summary data-i18n="train.importTitle">导入外部 RVC v2 模型（.pth / 可选 .index）</summary>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:9px">
+                <div class="field"><label for="imp-name" data-i18n="train.importName">显示名称</label><input id="imp-name" type="text" data-i18n-placeholder="train.importNamePlaceholder" placeholder="留空使用文件名"></div>
+                <div class="field"><label for="imp-pth" data-i18n="train.importPth">.pth 文件（必填）</label><input id="imp-pth" type="file" accept=".pth"></div>
+                <div class="field"><label for="imp-idx" data-i18n="train.importIdx">.index 文件（可选）</label><input id="imp-idx" type="file" accept=".index"></div>
+                <button id="btn-import" class="btn sm" type="button" data-i18n="btn.importModel">导入模型</button>
+              </div>
+            </details>
+          </div>
+
+          <button type="button" id="btn-open-merge" class="rec-trigger">
+            <span class="rec-trigger-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>
+            </span>
+            <span class="rec-trigger-txt">
+              <strong data-i18n="merge.entryTitle">模型融合（捏新声模）</strong>
+              <small data-i18n="merge.entrySub">按比例混合 2～3 个现有声模 · 几秒生成专属音色</small>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pinned bottom action bar -->
+      <div class="generate-area">
+        <div id="job-box" class="job-box" hidden>
+          <div class="job-head">
+            <span><strong id="job-title" data-i18n="btn.busy">任务进行中</strong> <span id="job-msg"></span></span>
+            <span id="job-pct">0%</span>
+          </div>
+          <div class="bar"><i id="job-bar"></i></div>
+          <div class="job-head" style="font-size:10px">
+            <span id="job-time"></span>
+            <span id="job-warn" style="color:var(--warn)" hidden></span>
+            <span id="job-err" style="color:var(--danger)" hidden></span>
+          </div>
+        </div>
+        <div class="gen-row">
+          <button id="btn-primary-act" class="btn-generate" type="button" data-i18n="btn.startConvert">开始翻唱</button>
+          <button id="btn-cancel" class="btn danger" type="button" style="height:40px" data-i18n="btn.cancel" hidden>取消</button>
+        </div>
+        <div id="primary-act-hint" class="primary-act-hint" hidden></div>
+      </div>
+    </section>
+
+    <!-- 3. Wide Center Library Panel -->
+    <main class="panel library-panel">
+      <div class="lib-header">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 id="lib-heading" data-i18n="lib.coversHeading">翻唱作品库</h2>
+          <span class="tag" id="lib-count">0</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button type="button" class="ico-btn active" id="btn-view-list" data-i18n-title="lib.viewList" title="列表视图">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+          </button>
+          <button type="button" class="ico-btn" id="btn-view-grid" data-i18n-title="lib.viewGrid" title="网格封面视图">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </button>
+          <button type="button" class="btn sm" id="btn-refresh" data-i18n="btn.refresh">刷新</button>
+        </div>
+      </div>
+
+      <div class="lib-toolbar">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+          <input type="text" id="lib-search" data-i18n-placeholder="lib.searchPlaceholder" placeholder="搜索曲名或音色模型...">
+        </div>
+        <div class="filter-anchor">
+          <button type="button" class="circle-btn" id="btn-filter-pop" data-i18n-title="lib.filterTitle" title="筛选与排序">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span class="filter-dot" id="filter-dot" hidden></span>
+          </button>
+          <div class="filter-popover" id="filter-popover">
+            <div class="pop-head">
+              <span class="muted" data-i18n="lib.filterTitle">筛选与排序</span>
+              <button type="button" class="link-btn" id="btn-filter-reset" data-i18n="btn.reset">重置</button>
+            </div>
+            <label class="chk-row"><input type="checkbox" id="flt-liked-only"> <span data-i18n="lib.liked">已喜欢</span></label>
+            <hr class="pop-sep">
+            <div class="pop-field">
+              <span class="muted" data-i18n="convert.modelLabel">音色模型</span>
+              <select id="lib-filter-model"><option value="" data-i18n="lib.allModels">全部模型</option></select>
+            </div>
+            <hr class="pop-sep">
+            <div class="pop-field">
+              <span class="muted" data-i18n="lib.sortLabel">排序方式</span>
+              <select id="lib-sort">
+                <option value="newest" data-i18n="lib.sortNewest">最新优先</option>
+                <option value="oldest" data-i18n="lib.sortOldest">最早优先</option>
+                <option value="title" data-i18n="lib.sortTitle">按标题</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="pill-toggle" id="quick-liked" data-i18n="lib.liked">已喜欢</button>
+      </div>
+
+      <div id="covers-list" class="lib-list"></div>
+      <div id="models-list" class="lib-list" hidden></div>
+    </main>
+
+    <!-- 4. Collapsible Right Detail / Lyrics / Mixer Drawer -->
+    <aside class="panel detail-panel" id="detail-panel">
+      <div class="detail-in" id="detail-in"></div>
+    </aside>
+    </div>
+
+    <!-- 5. Persistent Bottom Player Bar -->
+    <footer class="player-bar" id="player-bar">
+      <div class="player-now">
+        <img id="player-cover" src="/covers/studio.webp" alt="">
+        <div style="min-width:0">
+          <div class="player-title" id="player-title" data-i18n="player.emptyTitle">未选择翻唱作品</div>
+          <div class="player-sub" id="player-sub" data-i18n="player.emptySub">点击列表中的作品试听 · Space 播放/暂停</div>
+        </div>
+      </div>
+      <div class="player-mid">
+        <div class="player-btns">
+          <button type="button" class="player-icon-btn" id="btn-prev" data-i18n-title="player.prev" title="上一首 (↑)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+          <button type="button" class="play-btn" id="btn-play" data-i18n-title="player.playPause" title="播放 / 暂停 (Space)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86a1 1 0 0 0-1.52.85Z"/></svg></button>
+          <button type="button" class="player-icon-btn" id="btn-next" data-i18n-title="player.next" title="下一首 (↓)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+        </div>
+        <div class="wave-row">
+          <span id="player-cur">0:00</span>
+          <canvas class="wave-canvas" id="wave-canvas" width="480" height="44"></canvas>
+          <span id="player-dur">0:00</span>
+        </div>
+      </div>
+      <div class="player-right">
+        <div class="stem-switch" id="stem-switch">
+          <button type="button" class="active" data-stem="mix" data-i18n="player.stemMix">成品</button>
+          <button type="button" data-stem="vocals" data-i18n="player.stemVocals">人声</button>
+          <button type="button" data-stem="inst" data-i18n="player.stemInst">伴奏</button>
+        </div>
+        <div class="vol-anchor">
+          <button type="button" class="player-icon-btn" id="btn-mute" data-i18n-title="player.mute" title="静音 / 音量"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02ZM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77Z"/></svg></button>
+          <div class="vol-popover">
+            <input id="player-vol" type="range" min="0" max="1" step="0.02" value="1" data-i18n-title="player.volume" title="音量">
+          </div>
+        </div>
+        <button type="button" class="player-icon-btn" id="bar-detail" data-i18n-title="player.toggleDetail" title="展开/收起作品详情与歌词"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg></button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- Status Popover -->
+<div id="status-pop" class="status-pop" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <strong style="font-size:12px" data-i18n="status.title">引擎与监控</strong>
+    <span class="tag ok" id="pop-env-tag" data-i18n="status.ready">就绪</span>
+  </div>
+  <div class="env-checklist">
+    <div class="env-row"><span data-i18n="status.runtime">内置 Python</span><span id="sys-rt-val">--</span></div>
+    <div class="env-row"><span data-i18n="status.coreWeights">核心权重</span><span id="sys-cw-val">--</span></div>
+    <div class="env-row"><span data-i18n="status.trainBases">训练底模</span><span id="sys-tb-val">--</span></div>
+  </div>
+  <div id="sys-missing-list" class="hint" style="color:var(--warn)" hidden></div>
+  <div class="sys-line"><div class="sys-head"><span style="color:var(--muted)">CPU</span><span id="sys-cpu-val">--</span></div><div class="sys-track"><i id="sys-cpu-bar"></i></div></div>
+  <div class="sys-line"><div class="sys-head"><span style="color:var(--muted)" data-i18n="status.ram">内存</span><span id="sys-ram-val">--</span></div><div class="sys-track"><i id="sys-ram-bar"></i></div></div>
+  <div class="sys-line" id="sys-vram-item"><div class="sys-head"><span style="color:var(--muted)" data-i18n="status.vram">显存</span><span id="sys-vram-val">--</span></div><div class="sys-track"><i id="sys-vram-bar"></i></div></div>
+</div>
+
+<!-- Floating Context Menu (...) -->
+<div id="ctx-menu" class="ctx-menu" hidden></div>
+
+<!-- Logs Modal -->
+<div id="modal-logs" class="modal-mask" hidden>
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="margin:0;font-size:15px;font-weight:500" data-i18n="nav.logs">运行日志</h3>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm" id="btn-logs-copy" data-i18n="btn.copy">复制</button>
+        <button type="button" class="btn sm" id="btn-logs-clear" data-i18n="btn.clear">清空</button>
+        <button type="button" class="btn sm" id="btn-logs-close" data-i18n="btn.close">关闭</button>
+      </div>
+    </div>
+    <pre class="log-pre" id="logs-content" data-i18n="modal.logsLoading">加载中...</pre>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="modal-settings" class="modal-mask" style="z-index:95" hidden>
+  <div class="modal-card set-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="margin:0;font-size:15px;font-weight:600" data-i18n="settings.title">设置</h3>
+      <button type="button" class="btn sm" id="btn-settings-close" data-i18n="btn.close">关闭</button>
+    </div>
+
+    <div class="set-section">
+      <div class="set-sec-title" data-i18n="settings.secGeneral">通用</div>
+      <div class="set-row">
+        <div class="set-row-meta">
+          <strong data-i18n="settings.langLabel">界面语言</strong>
+          <small data-i18n="settings.langHint">切换工作台显示语言，立即生效</small>
+        </div>
+        <select id="ui-lang-select" class="set-select" aria-label="Language">
+          <option value="zh-CN">中文</option>
+          <option value="en-US">English</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="set-section">
+      <div class="set-sec-title" data-i18n="settings.secAudio">音频与录音</div>
+      <div class="set-row-meta">
+        <strong data-i18n="settings.micLabel">默认录音麦克风</strong>
+        <small data-i18n="settings.micHint">与录音棚实时同步，自动记住上次使用的设备</small>
+      </div>
+      <div class="set-mic-row">
+        <select id="set-mic-sel" class="set-select" aria-label="Default Microphone"></select>
+        <button type="button" class="btn sm" id="btn-set-mic-refresh" data-i18n="settings.micRefresh">刷新</button>
+        <button type="button" class="btn sm" id="btn-set-mic-test" data-i18n="rec.testMic">测试麦克风</button>
+      </div>
+      <div class="rec-meter-wrap">
+        <div class="rec-meter-track"><div class="rec-meter-fill" id="set-meter-fill"></div></div>
+        <span class="rec-hz-badge" id="set-hz-badge">-- Hz</span>
+        <span class="rec-clip-badge" id="set-clip-badge" data-i18n="rec.clipping" hidden>爆音！</span>
+      </div>
+      <small style="font-size:11px;color:var(--dim)" data-i18n="settings.micTestHint">固定 48kHz 16-bit 无损原始采集（关闭浏览器降噪与自动增益以保留人声质感）</small>
+    </div>
+
+    <div class="set-section">
+      <div class="set-sec-title" data-i18n="settings.secStorage">存储与维护</div>
+      <div class="set-row">
+        <div class="set-row-meta">
+          <strong data-i18n="settings.dataDir">数据与作品目录</strong>
+          <span class="set-path" id="set-data-dir">--</span>
+        </div>
+        <button type="button" class="btn sm" data-open-dir="data" data-i18n="settings.openDir">打开</button>
+      </div>
+      <div class="set-row">
+        <div class="set-row-meta">
+          <strong data-i18n="settings.modelsDir">模型与权重目录</strong>
+          <span class="set-path" id="set-models-dir">--</span>
+        </div>
+        <button type="button" class="btn sm" data-open-dir="models" data-i18n="settings.openDir">打开</button>
+      </div>
+      <div class="set-row">
+        <div class="set-row-meta">
+          <strong><span data-i18n="settings.cacheLabel">临时上传与缓存</span> · <span id="set-cache-size">--</span></strong>
+          <small data-i18n="settings.cacheHint">仅清理临时上传文件，不影响已训练模型与翻唱作品</small>
+        </div>
+        <button type="button" class="btn sm" id="btn-set-clean-cache" data-i18n="settings.cleanCache">清理缓存</button>
+      </div>
+      <div class="set-row">
+        <div class="set-row-meta">
+          <strong data-i18n="settings.resetPrefs">重置界面偏好</strong>
+          <small data-i18n="settings.resetPrefsHint">恢复面板默认参数与设备记忆，不删除模型和作品</small>
+        </div>
+        <button type="button" class="btn sm danger" id="btn-set-reset-prefs" data-i18n="settings.resetPrefsBtn">重置</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Voice Recording Booth Modal -->
+<div id="modal-record" class="modal-mask" style="z-index:100" hidden>
+  <div class="modal-card rec-modal-card">
+    <div class="rec-head">
+      <div>
+        <h3 data-i18n="rec.title">音色采集录音棚</h3>
+        <p data-i18n="rec.subtitle">读完 5 段约 4～5 分钟，想凑够 10 分钟可换情绪在同一段多录一条</p>
+      </div>
+      <button type="button" class="btn sm" id="btn-rec-close" data-i18n="btn.close">关闭</button>
+    </div>
+
+    <div class="rec-device-bar">
+      <label for="rec-mic-sel" class="muted" style="font-size:11.5px" data-i18n="rec.micLabel">麦克风</label>
+      <select id="rec-mic-sel"></select>
+      <button type="button" class="btn sm" id="btn-rec-test" data-i18n="rec.testMic">测试音量</button>
+      <div class="rec-meter-wrap">
+        <span class="muted" style="font-size:11px;white-space:nowrap" data-i18n="rec.levelLabel">实时电平</span>
+        <div class="rec-meter-track"><div id="rec-meter-fill" class="rec-meter-fill"></div></div>
+        <span class="rec-hz-badge" id="rec-hz-badge">-- Hz</span>
+        <span id="rec-clip-badge" class="rec-clip-badge" hidden data-i18n="rec.clipping">声音过爆，请离麦远一点</span>
+      </div>
+    </div>
+
+    <div id="rec-tabs" class="rec-tabs" role="tablist"></div>
+
+    <div class="rec-prompter">
+      <div id="rec-focus" class="rec-focus"></div>
+      <p id="rec-script-text" class="rec-script-text"></p>
+      <div class="rec-transport">
+        <button type="button" id="btn-rec-toggle" class="btn rec-btn-live idle">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span id="rec-toggle-lbl" data-i18n="rec.start">开始录音</span>
+        </button>
+        <span id="rec-timer" class="rec-timer">00:00</span>
+        <span class="muted" style="font-size:11px" data-i18n="rec.spaceHint">空格键可快速开始 / 停止</span>
+      </div>
+    </div>
+
+    <div class="rec-takes-box">
+      <div class="rec-takes-head-bar">
+        <div class="rec-takes-head" data-i18n="rec.takesTitle">本段录音（支持多录几条叠加时长）</div>
+        <div class="rec-enh-bar">
+          <select id="rec-enh-mode" class="rec-enh-select" aria-label="Voice polish mode">
+            <option value="studio_eq" data-i18n="rec.enhStudioEq">稳妥润色（去闷+增厚）</option>
+            <option value="resemble" data-i18n="rec.enhResemble">AI 棚录重塑（Resemble）</option>
+          </select>
+          <button type="button" class="btn sm" id="btn-rec-enh-all" data-i18n="rec.enhAllBtn">润色本段</button>
+        </div>
+      </div>
+      <div id="rec-takes" class="rec-take-list"></div>
+    </div>
+
+    <details class="rec-tips">
+      <summary data-i18n="rec.tipsTitle">录音小贴士（自然说话即可，不用刻意唱歌）</summary>
+      <ul>
+        <li data-i18n="rec.tip1">距离稳定：麦克风离嘴约 15～20 厘米（一拳半到两拳），稍微偏一点角度可减少 p/b/t 喷麦声。</li>
+        <li data-i18n="rec.tip2">读错重来就行：某句卡壳不用重头来，停顿 2 秒把那句顺畅重读一遍，训练切片会自动处理。</li>
+        <li data-i18n="rec.tip3">第 4 段别刻意唱歌：拉长音时用平时说话带点慵懒或感叹的调子自然拖长 1～2 秒就行，不用找音准。</li>
+      </ul>
+    </details>
+
+    <div class="rec-foot">
+      <div class="rec-foot-stat">
+        <div class="rec-foot-line">
+          <strong id="rec-total-info"></strong>
+          <span id="rec-goal-hint" class="muted" style="font-size:11px"></span>
+        </div>
+        <div class="rec-goal-track"><div id="rec-goal-fill" class="rec-goal-fill"></div></div>
+      </div>
+      <div class="rec-foot-acts">
+        <button type="button" class="btn sm" id="btn-rec-clear" data-i18n="rec.clearAll">清空全部</button>
+        <button type="button" class="btn sm primary" id="btn-rec-apply" disabled>加入训练（0 条）</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Model Merge Modal -->
+<div id="modal-merge" class="modal-mask" style="z-index:102" hidden>
+  <div class="modal-card merge-modal-card">
+    <div class="modal-head">
+      <h3 style="margin:0;font-size:15px;font-weight:600" data-i18n="merge.title">模型融合（捏新声模）</h3>
+      <button type="button" class="btn sm" id="btn-merge-close" data-i18n="btn.close">关闭</button>
+    </div>
+    <div class="field">
+      <label for="merge-name" data-i18n="merge.nameLabel">新声模名称（留空自动生成）</label>
+      <input id="merge-name" type="text" data-i18n-placeholder="merge.namePlaceholder" placeholder="例如：温柔微沙哑女声">
+    </div>
+    <div id="merge-rows" class="merge-rows"></div>
+    <div class="merge-add-bar">
+      <button type="button" class="btn sm" id="btn-merge-add" data-i18n="merge.addThird">+ 添加第 3 个声模</button>
+      <span class="muted" style="font-size:11px" data-i18n="merge.ratioHint">推荐一主一辅（如 70% + 30%）</span>
+    </div>
+    <div id="merge-alert" class="merge-alert"></div>
+    <div class="merge-foot">
+      <button type="button" class="btn sm" id="btn-merge-cancel" data-i18n="btn.cancel">取消</button>
+      <button type="button" class="btn sm primary" id="btn-merge-submit" data-i18n="merge.submit">开始融合</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div id="modal-confirm" class="modal-mask" style="z-index:110" hidden>
+  <div class="modal-card" style="width:min(420px,100%);gap:14px">
+    <h3 id="confirm-title" style="margin:0;font-size:15px;font-weight:600" data-i18n="modal.confirmTitle">确认操作</h3>
+    <p id="confirm-msg" class="muted" style="margin:0;font-size:13px;line-height:1.6"></p>
+    <div id="confirm-input-wrap" hidden>
+      <input id="confirm-input" type="text" autocomplete="off" spellcheck="false" style="width:100%" placeholder="Type yes to confirm">
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
+      <button type="button" class="btn sm" id="btn-confirm-cancel" data-i18n="btn.cancel">取消</button>
+      <button type="button" class="btn sm danger" id="btn-confirm-ok" data-i18n="btn.confirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden Cover & Lyrics Upload Inputs -->
+<input type="file" id="cover-upload-input" accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="lyrics-import-input" accept=".txt,.lrc,text/plain" hidden>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const STORE_KEY = "yoyo_rvc_cover_state_v2";
+const PREF_IDS = [
+  "train-name", "train-epochs", "train-sr", "train-base", "train-skip-vocal-sep", "train-no-karaoke", "train-no-dereverb",
+  "conv-model", "conv-pitch", "conv-pitch-custom",
+  "conv-reverb", "conv-gain", "conv-index", "conv-protect", "conv-cross-gender", "conv-smooth-f0",
+  "conv-no-karaoke", "conv-no-dereverb", "conv-karaoke-model", "conv-dereverb-model",
+];
+const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const CONV_PRESETS = {
+  balanced: { index: 0.65, protect: 0.33, reverb: 0.15, gain: 0, noKaraoke: false, hintKey: "preset.balancedHint" },
+  similar:  { index: 0.80, protect: 0.33, reverb: 0.15, gain: 0, noKaraoke: false, hintKey: "preset.similarHint" },
+  airy:     { index: 0.55, protect: 0.42, reverb: 0.25, gain: 0.5, noKaraoke: false, hintKey: "preset.airyHint" },
+  dry:      { index: 0.65, protect: 0.33, reverb: 0, gain: 0, noKaraoke: false, hintKey: "preset.dryHint" },
+};
+const DEFAULT_COVERS = ["/covers/pop.webp","/covers/ballad.webp","/covers/studio.webp","/covers/vinyl.webp","/covers/acoustic.webp","/covers/ambient.webp"];
+
+let models = [], covers = [], trainFiles = [], convFile = null, lastActive = false;
+let songRange = null, suggestedPitch = null, savedModelId = "";
+let activeTab = "convert", activePreset = "balanced", viewMode = "list", heroMode = "cover";
+let selectedCoverId = "", activeStem = "mix", playing = false, searchQ = "";
+let detailOpen = false, filterModelId = "", sortMode = "newest", likedOnly = false, lyricsExpanded = false, lyricBoxHeight = 0, lastVol = 1;
+const PLAY_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86a1 1 0 0 0-1.52.85Z"/></svg>`;
+const PAUSE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>`;
+const LIKE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H2v10Zm20-9.5a2 2 0 0 0-2-2h-5.31l.85-4.08.03-.32c0-.41-.17-.79-.44-1.06L14.17 2 7.59 8.59C7.22 8.95 7 9.45 7 10v9a2 2 0 0 0 2 2h8.18a2 2 0 0 0 1.85-1.24l2.8-6.71c.11-.27.17-.56.17-.86v-1.69Z"/></svg>`;
+const MORE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
+const CLOSE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+const EXPAND_SVG = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>`;
+let _restoringPrefs = false, _envReady = false, _srReady = true, _busy = false;
+let mainAudio = new Audio(); mainAudio.preload = "auto";
+let activeMixer = null, wavePeaks = [], waveCache = {}, lyricsCache = {}, parsedLyrics = [], activeLyricIdx = -1;
+let ctxCoverId = "", logTimer = null, toastTimer = null, jobTimer = { active: false, elapsed: 0, eta: null, etaScope: "", syncedAt: 0 };
+
+function showToast(msg, kind = "") {
+  const el = $("toast");
+  el.textContent = msg;
+  el.className = "toast" + (kind ? " " + kind : "");
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3800);
+}
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  let data = {};
+  try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+async function uploadFile(file) {
+  const res = await fetch("/api/studio/rvc/upload", {
+    method: "POST",
+    headers: { "X-Filename": encodeURIComponent(file.name), "Content-Type": "application/octet-stream" },
+    body: file,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || _tr("toast.uploadFailed", { status: res.status }));
+  return data.upload_id;
+}
+
+const fmtSec = (sec) => {
+  const n = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(n / 60), s = n % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+};
+const fmtClock = (sec) => {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+};
+const fmtDb = (v) => { const n = Number(v) || 0; return `${n > 0 ? "+" : ""}${n.toFixed(1)} dB`; };
+const hzToMidi = (hz) => { const f = Number(hz) || 0; return f < 30 ? 0 : Math.round(69 + 12 * Math.log2(f / 440)); };
+const midiToNote = (m) => (m > 0 ? `${NOTE_NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1}` : "");
+const midiTier = (m) => (!m ? "" : m <= 50 ? _tr("tier.low") : m <= 58 ? _tr("tier.midLow") : m <= 62 ? _tr("tier.midHigh") : _tr("tier.high"));
+const fmtShortPitch = (p50) => { const m = hzToMidi(p50); return m ? `${midiTier(m)} (${midiToNote(m)})` : ""; };
+const fmtRange = (p05, p50, p95, tierFirst = false) => {
+  const m05 = hzToMidi(p05), m50 = hzToMidi(p50), m95 = hzToMidi(p95);
+  const n05 = midiToNote(m05), n50 = midiToNote(m50), n95 = midiToNote(m95), tier = midiTier(m50);
+  if (n05 && n95 && n50) return tierFirst ? `${tier} ${n05}–${n95}（${n50}）` : `${n05}–${n95}（${tier} ${n50}）`;
+  if (n50) return `${tier} ${n50}`;
+  return "";
+};
+const coverDay = (ts) => {
+  const d = new Date((Number(ts) || 0) * 1000);
+  const now = new Date();
+  const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (sameDay(d, now)) return _tr("lib.dayToday");
+  const y = new Date(now.getTime() - 86400000);
+  if (sameDay(d, y)) return _tr("lib.dayYesterday");
+  return _tr("lib.dayFmt", { m: d.getMonth() + 1, d: d.getDate() });
+};
+const getCoverUrl = (c) => c?.cover_url ? `${c.cover_url}?v=${c._cv || 0}` : DEFAULT_COVERS[0];
+
+/* Prefs */
+function savePrefs() {
+  if (_restoringPrefs) return;
+  try {
+    const data = {
+      tab: activeTab, preset: activePreset, view: viewMode,
+      railCollapsed: $("left-rail").classList.contains("collapsed"),
+      sortMode,
+    };
+    for (const id of PREF_IDS) {
+      const el = $(id);
+      if (el) data[id] = el.type === "checkbox" ? el.checked : el.value;
+    }
+    if (data["conv-model"]) savedModelId = data["conv-model"];
+    else if (savedModelId) data["conv-model"] = savedModelId;
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  } catch {}
+}
+function loadPrefs() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (!data) return;
+    _restoringPrefs = true;
+    for (const id of PREF_IDS) {
+      const el = $(id);
+      if (!el || !(id in data)) continue;
+      if (el.type === "checkbox") el.checked = Boolean(data[id]);
+      else el.value = String(data[id] ?? "");
+    }
+    if (data["conv-model"]) savedModelId = String(data["conv-model"]);
+    if (data.view === "grid" || data.view === "list") setViewMode(data.view);
+    if (data.railCollapsed) $("left-rail").classList.add("collapsed");
+    if (data.sortMode === "oldest" || data.sortMode === "title" || data.sortMode === "newest") {
+      sortMode = data.sortMode;
+      $("lib-sort").value = sortMode;
+    }
+    if (data.preset && CONV_PRESETS[data.preset]) setPresetUI(data.preset);
+    else if (data.preset === "custom") setPresetUI("custom");
+    [["conv-reverb","val-reverb"],["conv-gain","val-gain"],["conv-index","val-index"],["conv-protect","val-protect"]]
+      .forEach(([id, out]) => { $(out).textContent = $(id).value; });
+    syncPitchOptions();
+    if (data.tab === "train" || data.tab === "convert") switchTab(data.tab);
+  } catch {} finally { _restoringPrefs = false; }
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll(".seg-tab[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".rail-btn[data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === tab));
+  $("pane-convert").hidden = tab !== "convert";
+  $("pane-train").hidden = tab !== "train";
+  $("covers-list").hidden = tab !== "convert";
+  $("models-list").hidden = tab !== "train";
+  $("lib-heading").textContent = _tr(tab === "train" ? "lib.modelsHeading" : "lib.coversHeading");
+  $("btn-primary-act").textContent = _tr(tab === "train" ? "btn.startTrain" : "btn.startConvert");
+  syncPrimaryBtnState();
+  updateLibCount();
+  savePrefs();
+}
+function setDetailOpen(open, persist = true) {
+  detailOpen = Boolean(open);
+  $("detail-panel").classList.toggle("open", detailOpen);
+  $("bar-detail").classList.toggle("active", detailOpen);
+  if (persist) savePrefs();
+}
+function setViewMode(mode) {
+  viewMode = mode;
+  $("covers-list").classList.toggle("grid-view", mode === "grid");
+  $("btn-view-list").classList.toggle("active", mode === "list");
+  $("btn-view-grid").classList.toggle("active", mode === "grid");
+  savePrefs();
+}
+function updateLibCount() {
+  $("lib-count").textContent = activeTab === "train" ? _tr("lib.countModels", { n: models.length }) : _tr("lib.countCovers", { n: covers.length });
+}
+const _tr = (k, v) => (window.StudioI18n ? window.StudioI18n.t(k, v) : k);
+let _venvReady = false, _weightsReady = false;
+function syncPrimaryBtnState() {
+  const btn = $("btn-primary-act");
+  const hint = $("primary-act-hint");
+  const idleLabel = activeTab === "train" ? _tr("btn.startTrain") : _tr("btn.startConvert");
+  let reason = "";
+  if (!_venvReady) reason = _tr("hint.missingVenv");
+  else if (!_weightsReady) reason = _tr("hint.missingWeights");
+  else if (activeTab === "train" && !_srReady) reason = _tr("hint.noTrainBase");
+  btn.disabled = _busy || Boolean(reason);
+  btn.classList.toggle("is-busy", _busy);
+  btn.innerHTML = _busy ? `<span class="btn-spinner" aria-hidden="true"></span><span>${esc(_tr("btn.busy"))}</span>` : esc(idleLabel);
+  if (hint) {
+    hint.hidden = _busy || !reason;
+    hint.textContent = reason;
+  }
+}
+
+/* Dropzone binding */
+function bindDrop(dropEl, inputEl, onFiles) {
+  dropEl.addEventListener("click", () => inputEl.click());
+  inputEl.addEventListener("change", () => { if (inputEl.files.length) onFiles([...inputEl.files]); inputEl.value = ""; });
+  ["dragenter","dragover"].forEach((ev) => dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.add("over"); }));
+  ["dragleave","drop"].forEach((ev) => dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.remove("over"); }));
+  dropEl.addEventListener("drop", (e) => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
+}
+bindDrop($("train-drop"), $("train-files"), (files) => {
+  trainFiles = trainFiles.concat(files);
+  renderTrainChips();
+});
+bindDrop($("conv-drop"), $("conv-file"), (files) => {
+  convFile = files[0];
+  songRange = null;
+  $("conv-drop").classList.add("has-file");
+  $("conv-file-title").textContent = convFile.name;
+  $("conv-file-label").textContent = _tr("convert.fileSelected", { size: (convFile.size / 1048576).toFixed(1) });
+  updateRangeHint();
+});
+
+function renderTrainChips() {
+  $("train-chips").innerHTML = trainFiles.map((f, i) =>
+    `<span class="chip">${esc(f.name)}<button type="button" data-rm="${i}">×</button></span>`
+  ).join("");
+}
+$("train-chips").addEventListener("click", (e) => {
+  const i = e.target.dataset?.rm;
+  if (i !== undefined) { trainFiles.splice(Number(i), 1); renderTrainChips(); }
+});
+
+/* Models */
+function updateRailModelLabel() {
+  const m = models.find((x) => x.id === $("conv-model").value);
+  $("rail-model-name").textContent = m ? m.name : _tr("nav.noModel");
+  $("rail-model-sub").textContent = m ? `${Math.round((m.sr || 40000) / 1000)}k · ${fmtShortPitch(m.median_f0_hz) || (m.base_model || _tr("nav.modelReady"))}` : _tr("nav.noModelSub");
+}
+function updateRangeHint() {
+  const hint = $("range-hint"), applyBtn = $("btn-apply-pitch");
+  suggestedPitch = null;
+  applyBtn.hidden = true;
+  const m = models.find((x) => x.id === $("conv-model").value);
+  if (!m) { hint.textContent = _tr("convert.rangeSelectModel"); return; }
+  const mLead = fmtRange(m.f0_p05_hz, m.median_f0_hz, m.f0_p95_hz, true);
+  if (!songRange || !(songRange.f0_p50_hz > 40)) {
+    hint.textContent = `${mLead ? _tr("convert.rangeModelLabel", { range: mLead }) : _tr("convert.rangeModelUnlabeled")} · ${_tr("convert.rangeClickAnalyze")}`;
+    return;
+  }
+  const sText = fmtRange(songRange.f0_p05_hz, songRange.f0_p50_hz, songRange.f0_p95_hz);
+  if (!(m.median_f0_hz > 40)) { hint.textContent = _tr("convert.rangeSongUnlabeled", { range: sText }); return; }
+  const shift = Math.max(-12, Math.min(12, Math.round(12 * Math.log2(m.median_f0_hz / songRange.f0_p50_hz))));
+  suggestedPitch = Math.abs(shift) <= 1 ? 0 : shift;
+  hint.textContent = _tr("convert.rangeSuggest", { range: sText, shift: suggestedPitch === 0 ? _tr("convert.pitchOriginal") : _tr("convert.semitones", { val: (suggestedPitch > 0 ? "+" : "") + suggestedPitch }) });
+  applyBtn.hidden = false;
+}
+function renderModels() {
+  const sel = $("conv-model"), prev = sel.value;
+  if (!models.length) {
+    sel.innerHTML = `<option value="">${esc(_tr("convert.noModelOpt"))}</option>`;
+  } else {
+    sel.innerHTML = models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} · ${Math.round((m.sr || 40000) / 1000)}K${fmtShortPitch(m.median_f0_hz) ? " · " + fmtShortPitch(m.median_f0_hz) : ""}</option>`).join("");
+    const preferred = prev || savedModelId;
+    sel.value = preferred && models.some((m) => m.id === preferred) ? preferred : models[0].id;
+    savedModelId = sel.value;
+  }
+  updateRailModelLabel();
+  updateRangeHint();
+
+  const q = searchQ.toLowerCase();
+  const filtered = models.filter((m) => !q || m.name.toLowerCase().includes(q));
+  $("models-list").innerHTML = filtered.length ? filtered.map((m) => {
+    const mergeRecipe = m.source === "merged" && Array.isArray(m.merged_from) && m.merged_from.length
+      ? m.merged_from.map((r) => `${r.name} ${Math.round(Number(r.ratio || 0))}%`).join(" + ")
+      : "";
+    const parts = [
+      m.source === "merged"
+        ? (mergeRecipe ? _tr("lib.modelMergedWith", { recipe: mergeRecipe }) : _tr("lib.modelMerged"))
+        : (m.source === "imported" ? _tr("lib.modelImported") : _tr("lib.modelEpochs", { n: m.epochs || "--" })),
+      `${Math.round((m.sr || 40000) / 1000)}k`,
+      m.base_model ? _tr("lib.modelBase", { name: m.base_model }) : "",
+      m.clean_vocal_seconds > 0 ? _tr("lib.modelDry", { sec: fmtSec(m.clean_vocal_seconds) }) : "",
+      fmtRange(m.f0_p05_hz, m.median_f0_hz, m.f0_p95_hz, true),
+      m.has_index ? _tr("lib.modelHasIndex") : "",
+    ].filter(Boolean).join(" · ");
+    return `<div class="model-item">
+      <div class="model-item-main">
+        <div class="song-title">${esc(m.name)}</div>
+        <div class="song-meta">${esc(parts)}</div>
+      </div>
+      <div class="song-acts">
+        <button class="btn sm primary" data-use="${esc(m.id)}">${esc(_tr("btn.useModel"))}</button>
+        <button class="btn sm danger" data-del-model="${esc(m.id)}">${esc(_tr("btn.delete"))}</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty">${esc(_tr("lib.emptyModels"))}</div>`;
+}
+
+/* Covers Library */
+function getFilteredCovers() {
+  const q = searchQ.toLowerCase();
+  const list = covers.filter((c) => {
+    if (likedOnly && !c.liked) return false;
+    if (filterModelId && c.model_id !== filterModelId) return false;
+    return !q || `${c.title} ${c.model_name}`.toLowerCase().includes(q);
+  });
+  if (sortMode === "oldest") return [...list].sort((a, b) => Number(a.created_at || 0) - Number(b.created_at || 0));
+  if (sortMode === "title") return [...list].sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "zh-CN"));
+  return [...list].sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+}
+function syncLikedFilterUI() {
+  $("quick-liked").classList.toggle("active", likedOnly);
+  $("flt-liked-only").checked = likedOnly;
+}
+function renderCovers() {
+  const filtered = getFilteredCovers();
+  syncLikedFilterUI();
+  $("filter-dot").hidden = !(filterModelId || sortMode !== "newest" || likedOnly);
+  if (!filtered.length) {
+    if (!covers.length && !models.length && !likedOnly && !searchQ && !filterModelId) {
+      $("covers-list").innerHTML = `<div class="onboard-card">
+        <h3>${esc(_tr("onboard.title"))}</h3>
+        <p>${esc(_tr("onboard.desc"))}</p>
+        <div class="onboard-acts">
+          <button type="button" class="btn primary" id="btn-onboard-import">${esc(_tr("onboard.step1Import"))}</button>
+          <button type="button" class="btn" id="btn-onboard-train">${esc(_tr("onboard.step1Train"))}</button>
+        </div>
+        <div class="onboard-note">${esc(_tr("onboard.disclaimer"))}</div>
+      </div>`;
+      $("btn-onboard-import")?.addEventListener("click", () => {
+        switchTab("train");
+        const det = document.querySelector("#pane-train details");
+        if (det) { det.open = true; det.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+      });
+      $("btn-onboard-train")?.addEventListener("click", () => {
+        switchTab("train");
+        $("train-name")?.focus();
+      });
+      return;
+    }
+    $("covers-list").innerHTML = `<div class="empty">${esc(_tr(likedOnly ? "lib.emptyLiked" : "lib.emptyCovers"))}</div>`;
+    return;
+  }
+  let html = "", lastDay = "";
+  for (const c of filtered) {
+    const day = coverDay(c.created_at);
+    if (viewMode === "list" && sortMode !== "title" && day !== lastDay) {
+      html += `<div class="day-pill">${esc(day)}</div>`;
+      lastDay = day;
+    }
+    const sel = c.id === selectedCoverId ? "selected" : "";
+    const isPlaying = playing && selectedCoverId === c.id;
+    const pitch = c.pitch_shift > 0 ? `+${c.pitch_shift}` : `${c.pitch_shift}`;
+    const rng = fmtRange(c.song_f0_p05_hz, c.song_f0_p50_hz, c.song_f0_p95_hz);
+    html += `<div class="song-item ${sel} ${isPlaying ? "playing" : ""}" data-cid="${esc(c.id)}">
+      <div class="cover-wrap">
+        <img src="${esc(getCoverUrl(c))}" alt="" loading="lazy" onerror="this.src='/covers/studio.webp'">
+        <span class="dur-badge">${fmtSec(c.duration_seconds)}</span>
+        <div class="play-overlay" data-play-cid="${esc(c.id)}" title="${esc(_tr(isPlaying ? "player.pause" : "player.play"))}">${isPlaying ? PAUSE_SVG : PLAY_SVG}</div>
+      </div>
+      <div class="song-info">
+        <div class="song-title">${esc(c.title)}</div>
+        <div class="song-meta">${esc(c.model_name || _tr("lib.unknownModel"))} · ${esc(_tr("lib.pitchMeta", { pitch }))}</div>
+        <div class="song-tags">
+          ${rng ? `<span class="tag accent">${esc(rng)}</span>` : ""}
+          ${c.has_lyrics ? `<span class="tag ok">${esc(_tr("lib.hasLyrics"))}</span>` : ""}
+        </div>
+      </div>
+      <div class="song-actions-col">
+        <button type="button" class="icon-only hover-only-act" data-menu-cid="${esc(c.id)}" title="${esc(_tr("lib.moreActs"))}">${MORE_SVG}</button>
+        <button type="button" class="icon-only hover-only-act like-btn ${c.liked ? "active" : ""}" data-like-cid="${esc(c.id)}" title="${esc(_tr(c.liked ? "lib.unlike" : "lib.like"))}">${LIKE_SVG}</button>
+      </div>
+    </div>`;
+  }
+  $("covers-list").innerHTML = html;
+}
+
+/* Waveform Canvas */
+let waveRafId = 0, waveAudioCtx = null, waveAnalyser = null, waveFreqData = null;
+function ensureWaveAnalyser() {
+  if (waveAnalyser) {
+    if (waveAudioCtx?.state === "suspended") waveAudioCtx.resume().catch(() => {});
+    return waveAnalyser;
+  }
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    waveAudioCtx = new AudioCtx();
+    waveAnalyser = waveAudioCtx.createAnalyser();
+    waveAnalyser.fftSize = 256;
+    waveAnalyser.minDecibels = -75;
+    waveAnalyser.maxDecibels = -12;
+    waveAnalyser.smoothingTimeConstant = 0.52;
+    const src = waveAudioCtx.createMediaElementSource(mainAudio);
+    src.connect(waveAnalyser);
+    waveAnalyser.connect(waveAudioCtx.destination);
+    waveFreqData = new Uint8Array(waveAnalyser.frequencyBinCount);
+    if (waveAudioCtx.state === "suspended") waveAudioCtx.resume().catch(() => {});
+  } catch {
+    waveAudioCtx = null; waveAnalyser = null; waveFreqData = null;
+  }
+  return waveAnalyser;
+}
+function stopWaveAnim() {
+  if (waveRafId) { cancelAnimationFrame(waveRafId); waveRafId = 0; }
+}
+function startWaveAnim() {
+  if (waveRafId) return;
+  const tick = (now) => {
+    if (mainAudio.paused || mainAudio.ended) {
+      waveRafId = 0;
+      drawWaveform(getPlayRatio(), now);
+      return;
+    }
+    drawWaveform(getPlayRatio(), now);
+    waveRafId = requestAnimationFrame(tick);
+  };
+  waveRafId = requestAnimationFrame(tick);
+}
+function drawWaveform(progress = 0, now = performance.now()) {
+  const cv = $("wave-canvas");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const w = cv.width, h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+  const bars = wavePeaks.length ? wavePeaks : Array.from({ length: 100 }, (_, i) => 0.14 + 0.1 * Math.abs(Math.sin(i * 0.35)));
+  const count = bars.length;
+  const step = w / count;
+  const bw = Math.max(1.8, step * 0.62);
+  const active = !mainAudio.paused && !mainAudio.ended;
+  let hasFreq = false, bassEnergy = 0, midEnergy = 0;
+  if (active && waveAnalyser && waveFreqData) {
+    waveAnalyser.getByteFrequencyData(waveFreqData);
+    for (let k = 0; k < 8; k++) bassEnergy += waveFreqData[k];
+    for (let k = 8; k < 36; k++) midEnergy += waveFreqData[k];
+    bassEnergy /= 8 * 255;
+    midEnergy /= 28 * 255;
+    hasFreq = (bassEnergy + midEnergy) > 0.008;
+  }
+  const t = now * 0.008;
+  const headIdx = progress * count;
+  for (let i = 0; i < count; i++) {
+    let v = bars[i];
+    const ratio = i / count;
+    const isPlayed = ratio <= progress;
+    const dist = Math.abs(i - headIdx);
+    let glow = 0;
+    if (active) {
+      let freq = 0, pulse = 0;
+      if (hasFreq) {
+        // Spread low-to-mid audible bins across the waveform and boost contrast
+        const norm = Math.abs(Math.sin((i / count) * Math.PI * 5));
+        const bin = Math.min(52, Math.floor(norm * 40));
+        freq = Math.pow(waveFreqData[bin] / 255, 0.85);
+        pulse = Math.max(bassEnergy, midEnergy);
+      } else {
+        freq = 0.5 + 0.45 * Math.sin(t * 2.1 + i * 0.36);
+        pulse = 0.5 + 0.35 * Math.sin(t * 1.4);
+      }
+      if (dist < 8) {
+        glow = 1 - dist / 8;
+        const drive = freq * 0.65 + pulse * 0.55;
+        v = v * (0.42 + drive * 1.05) + glow * (0.08 + drive * 0.28);
+      } else if (isPlayed) {
+        const wave = 0.5 + 0.5 * Math.sin(t * 1.8 - i * 0.28);
+        const mod = 0.48 + freq * 0.72 + pulse * 0.24 * wave;
+        v = v * mod;
+      } else {
+        const wave = Math.sin(t * 1.1 - i * 0.18) * 0.08;
+        v = v * (0.86 + pulse * 0.26) + wave * (0.3 + pulse);
+      }
+      v = Math.max(0.1, Math.min(1, v));
+    }
+    const bh = Math.max(3, v * (h - 2));
+    const x = i * step + (step - bw) / 2;
+    const y = (h - bh) / 2;
+    if (active && dist < 2.2) ctx.fillStyle = "#dce3ff";
+    else if (active && glow > 0.35 && isPlayed) ctx.fillStyle = "#b3c2ff";
+    else ctx.fillStyle = isPlayed ? "#94a8ff" : "rgba(255,255,255,0.22)";
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, bw, bh, 2) : ctx.rect(x, y, bw, bh);
+    ctx.fill();
+  }
+}
+async function loadWaveform(id) {
+  if (waveCache[id]) { wavePeaks = waveCache[id]; return drawWaveform(getPlayRatio()); }
+  try {
+    const res = await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}/waveform`);
+    waveCache[id] = res.peaks || [];
+    if (selectedCoverId === id) { wavePeaks = waveCache[id]; drawWaveform(getPlayRatio()); }
+  } catch { wavePeaks = []; drawWaveform(getPlayRatio()); }
+}
+const getPlayRatio = () => {
+  const d = mainAudio.duration || 0;
+  return d > 0 ? Math.max(0, Math.min(1, (mainAudio.currentTime || 0) / d)) : 0;
+};
+$("wave-canvas").addEventListener("click", (e) => {
+  const d = mainAudio.duration || 0;
+  if (!d) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  mainAudio.currentTime = ratio * d;
+  drawWaveform(ratio);
+});
+
+/* Dynamic Ambient Player Glow (from ACE-Music player-detail.js) */
+function updatePlayerGlow(img) {
+  if (!img || !img.naturalWidth) return;
+  try {
+    const cv = document.createElement("canvas"); cv.width = 16; cv.height = 16;
+    const ctx = cv.getContext("2d"); ctx.drawImage(img, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
+    let bestR = 41, bestG = 80, bestB = 255, bestScore = -1;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i+1], b = data[i+2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), lum = (max + min) / 2;
+      if (lum < 24 || lum > 235) continue;
+      const score = (max - min) * (1 - Math.abs(lum - 128) / 140);
+      if (score > bestScore) { bestScore = score; bestR = r; bestG = g; bestB = b; }
+    }
+    $("player-bar").style.setProperty("--player-glow", `rgba(${bestR}, ${bestG}, ${bestB}, 0.28)`);
+  } catch {}
+}
+$("player-cover").onload = () => updatePlayerGlow($("player-cover"));
+
+/* Lyrics Parsing & Calibration */
+const loadLyricCal = (id) => { try { return Number(localStorage.getItem(`yoyo_lrc_cal_${id}`) || 0); } catch { return 0; } };
+const saveLyricCal = (id, v) => { try { localStorage.setItem(`yoyo_lrc_cal_${id}`, String(v)); } catch {} };
+function parseLyricsTimeline(raw, durSec, cal = 0) {
+  const lines = String(raw || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const re = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+  const out = [];
+  let hasTs = false;
+  for (const ln of lines) {
+    const m = ln.match(re);
+    if (m) {
+      hasTs = true;
+      const ms = m[3] ? Number(m[3].padEnd(3, "0")) / 1000 : 0;
+      const t = Math.max(0, Number(m[1]) * 60 + Number(m[2]) + ms + cal);
+      const text = m[4].trim();
+      if (text) out.push({ t, text, isTag: /^\[.*\]$/.test(text) });
+    } else {
+      out.push({ t: null, text: ln, isTag: /^\[.*\]$/.test(ln) });
+    }
+  }
+  const d = Math.max(10, Number(durSec) || 180);
+  if (!hasTs) {
+    return out.map((x, i) => ({ ...x, t: (i / out.length) * d }));
+  }
+  // Interpolate missing timestamps between anchors so mixed .lrc files don't drop lines.
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].t !== null) continue;
+    let j = i;
+    while (j < out.length && out[j].t === null) j++;
+    const prevT = i > 0 ? out[i - 1].t : 0;
+    const nextT = j < out.length ? out[j].t : d;
+    const step = Math.max(0, nextT - prevT) / (j - i + 1);
+    for (let k = i; k < j; k++) out[k].t = prevT + step * (k - i + 1);
+    i = j - 1;
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+function syncLyricScroll(curTime) {
+  if (heroMode !== "lyrics" || !parsedLyrics.length) return;
+  let idx = -1;
+  for (let i = 0; i < parsedLyrics.length; i++) {
+    if (curTime >= parsedLyrics[i].t) idx = i;
+    else break;
+  }
+  if (idx === activeLyricIdx) return;
+  activeLyricIdx = idx;
+  const box = $("lyrics-scroll");
+  if (!box) return;
+  box.querySelectorAll(".lyric-line").forEach((el, i) => el.classList.toggle("active", i === idx));
+  const act = box.querySelector(".lyric-line.active");
+  if (act) {
+    const top = act.offsetTop - box.clientHeight / 2 + act.clientHeight / 2;
+    box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }
+}
+async function loadLyrics(id) {
+  if (!(id in lyricsCache)) {
+    try {
+      const res = await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}/lyrics`);
+      lyricsCache[id] = res.lyrics || "";
+    } catch { lyricsCache[id] = ""; }
+  }
+  const c = covers.find((x) => x.id === id);
+  parsedLyrics = parseLyricsTimeline(lyricsCache[id], c?.duration_seconds || 0, loadLyricCal(id));
+  activeLyricIdx = -1;
+}
+
+/* Right Detail / Lyrics / 4-Track Mixer Drawer */
+async function selectCover(id, autoplay = false) {
+  const c = covers.find((x) => x.id === id);
+  if (!c) return;
+  const changed = selectedCoverId !== id;
+  selectedCoverId = id;
+  if (changed) {
+    stopActiveMixer();
+    activeStem = "mix";
+    loadWaveform(id);
+    await loadLyrics(id);
+    heroMode = parsedLyrics.length ? "lyrics" : "cover";
+  } else if (autoplay) {
+    heroMode = parsedLyrics.length ? "lyrics" : "cover";
+  }
+  if (!detailOpen) setDetailOpen(true, false);
+  renderCovers();
+  renderDetailDrawer();
+  syncPlayerUI(changed || autoplay, autoplay);
+}
+
+function getStemUrl(c, stem) {
+  if (stem === "vocals" && c.has_vocals) return c.vocals_url;
+  if (stem === "inst" && c.has_inst) return c.inst_url;
+  return `${c.audio_url}${c._av ? "?v=" + c._av : ""}`;
+}
+function syncPlayerUI(reloadSrc = false, autoplay = false) {
+  const c = covers.find((x) => x.id === selectedCoverId);
+  if (!c) {
+    $("player-title").textContent = _tr("player.emptyTitle");
+    $("player-title").title = "";
+    $("player-sub").textContent = _tr("player.emptySub");
+    drawWaveform(0);
+    return;
+  }
+  $("player-cover").src = getCoverUrl(c);
+  $("player-title").textContent = c.title;
+  $("player-title").title = c.title;
+  const stemLabel = _tr(activeStem === "mix" ? "player.stemMixFull" : activeStem === "vocals" ? "player.stemVocalsFull" : "player.stemInstFull");
+  $("player-sub").textContent = `${c.model_name || ""} · ${stemLabel}`;
+  $("player-dur").textContent = fmtSec(c.duration_seconds);
+  document.querySelectorAll("#stem-switch button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.stem === activeStem);
+    b.disabled = (b.dataset.stem === "vocals" && !c.has_vocals) || (b.dataset.stem === "inst" && !c.has_inst);
+  });
+  if (reloadSrc) {
+    const prevT = mainAudio.currentTime || 0;
+    const sameTrack = mainAudio.dataset.cid === c.id;
+    mainAudio.src = getStemUrl(c, activeStem);
+    mainAudio.dataset.cid = c.id;
+    if (sameTrack && prevT > 0) {
+      mainAudio.addEventListener("loadedmetadata", () => { mainAudio.currentTime = Math.min(prevT, mainAudio.duration || prevT); }, { once: true });
+    }
+    if (autoplay) {
+      stopActiveMixer();
+      mainAudio.play().then(() => {
+        playing = true;
+        $("btn-play").innerHTML = PAUSE_SVG;
+        if (parsedLyrics.length && heroMode !== "lyrics") { heroMode = "lyrics"; renderDetailDrawer(); }
+        renderCovers();
+      }).catch(() => {});
+    }
+  }
+  $("btn-play").innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
+  $("bar-detail").classList.toggle("active", detailOpen);
+}
+
+function renderDetailDrawer() {
+  const drawer = $("detail-in");
+  const c = covers.find((x) => x.id === selectedCoverId);
+  if (!c) {
+    drawer.innerHTML = `<button type="button" class="circle-btn detail-close-float" id="detail-close" title="${esc(_tr("detail.close"))}">${CLOSE_SVG}</button>
+      <div class="empty" style="margin:auto">${esc(_tr("detail.empty"))}</div>`;
+    return;
+  }
+  const cal = loadLyricCal(c.id);
+  const rawLyr = lyricsCache[c.id] || "";
+  const pitch = c.pitch_shift > 0 ? `+${c.pitch_shift}` : `${c.pitch_shift}`;
+  const vDb = Number(c.vocal_gain_db || 0), iDb = Number(c.inst_gain_db || 0), bDb = Number(c.backing_gain_db || 0);
+  const mixOn = !!(activeMixer && activeMixer.id === c.id);
+  const mixDur = (mixOn && Number.isFinite(activeMixer.vocAudio.duration) && activeMixer.vocAudio.duration > 0) ? activeMixer.vocAudio.duration : (c.duration_seconds || 0);
+  const mixCur = mixOn ? (activeMixer.vocAudio.currentTime || 0) : 0;
+  const mixMax = Math.max(mixDur, 0.1);
+  const rev = Number(c.reverb ?? 0.15), pres = Number(c.presence_db || 0);
+  const lc = Number(c.lowcut_hz || 0), comp = Number(c.comp || 0), dly = Number(c.delay || 0);
+  const modelObj = models.find((m) => m.id === c.model_id);
+  const hasMR = !!(modelObj?.f0_p05_hz && modelObj?.f0_p95_hz);
+  const hasSR = !!(c.song_f0_p05_hz && c.song_f0_p95_hz);
+  const mMinM = hasMR ? hzToMidi(modelObj.f0_p05_hz) : 0, mMaxM = hasMR ? hzToMidi(modelObj.f0_p95_hz) : 0;
+  const sMinM = hasSR ? hzToMidi(c.song_f0_p05_hz) : 0, sMaxM = hasSR ? hzToMidi(c.song_f0_p95_hz) : 0;
+  const midiPct = (m) => Math.max(0, Math.min(100, ((m - 36) / 48) * 100));
+  const barStyle = (lo, hi) => {
+    const l = midiPct(lo), r = midiPct(hi);
+    return `left:${l.toFixed(1)}%;width:${Math.max(4, r - l).toFixed(1)}%`;
+  };
+  let pmFitText = _tr("detail.undetected");
+  if (hasMR && hasSR && sMaxM > sMinM) {
+    const shift = Number(c.pitch_shift || 0);
+    const ov = Math.max(0, Math.min(mMaxM, sMaxM + shift) - Math.max(mMinM, sMinM + shift));
+    pmFitText = _tr("detail.overlap", { pct: Math.round((ov / (sMaxM - sMinM)) * 100) });
+  } else if (hasMR || hasSR) {
+    pmFitText = _tr("detail.partialUndetected");
+  }
+  const boxStyle = lyricBoxHeight > 0 && heroMode !== "cover" ? `style="height:${lyricBoxHeight}px"` : "";
+
+  let heroBody = "";
+  if (heroMode === "lyrics") {
+    heroBody = `<div class="detail-lyrics-card">
+      <div class="detail-lyrics-bar">
+        <span title="${esc(_tr("detail.calTitle"))}">${esc(_tr("detail.calLabel", { val: (cal >= 0 ? "+" : "") + cal.toFixed(1) }))}</span>
+        <div class="detail-lyrics-tools">
+          <button type="button" class="lyric-tool-btn" id="btn-align-lyrics" title="${esc(_tr("detail.alignTitle"))}">${esc(_tr("detail.alignBtn"))}</button>
+          <button type="button" class="lyric-tool-btn" data-cal="-0.5">-0.5s</button>
+          <button type="button" class="lyric-tool-btn" data-cal="0.5">+0.5s</button>
+          <button type="button" class="lyric-tool-btn" data-cal="reset">${esc(_tr("detail.calReset"))}</button>
+          <button type="button" class="lyric-tool-btn" id="btn-lyric-expand" title="${esc(_tr("detail.lyricExpand"))}">${EXPAND_SVG}</button>
+        </div>
+      </div>
+      <div class="detail-lyrics-scroll" id="lyrics-scroll">
+        ${parsedLyrics.length
+          ? parsedLyrics.map((l, i) => `<div class="lyric-line ${l.isTag ? "tag-line" : ""} ${i === activeLyricIdx ? "active" : ""}" data-seek="${l.t}">${esc(l.text)}</div>`).join("")
+          : `<div class="empty" style="color:rgba(255,255,255,.72)">${esc(_tr("detail.noLyrics"))}<br><span style="font-size:10.5px">${esc(_tr("detail.noLyricsHint"))}</span></div>`}
+      </div>
+      <div class="detail-lyrics-resize" id="detail-lyrics-resize" title="${esc(_tr("detail.lyricResize"))}"></div>
+    </div>`;
+  } else if (heroMode === "edit") {
+    heroBody = `<div class="lyrics-editor">
+      <textarea id="lyrics-ta" placeholder="${esc(_tr("detail.lyricsPlaceholder"))}">${esc(rawLyr)}</textarea>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm" id="btn-import-lyrics">${esc(_tr("detail.importLyrics"))}</button>
+        <button type="button" class="btn sm primary" style="flex:1" id="btn-save-lyrics">${esc(_tr("detail.saveLyrics"))}</button>
+      </div>
+    </div>`;
+  }
+
+  drawer.innerHTML = `
+    <button type="button" class="circle-btn detail-close-float" id="detail-close" title="${esc(_tr("detail.collapse"))}">${CLOSE_SVG}</button>
+    <div class="detail-cover-box mode-${heroMode} ${lyricsExpanded && heroMode === "lyrics" ? "expanded" : ""}" id="detail-cover-box" ${boxStyle}>
+      <img class="detail-cover-bg" src="${esc(getCoverUrl(c))}" alt="" onerror="this.src='/covers/studio.webp'">
+      <div class="detail-hero-scrim"></div>
+      <div class="detail-hero-top">
+        <div class="hero-pills">
+          <button type="button" class="${heroMode==="cover"?"active":""}" data-hmode="cover">${esc(_tr("detail.tabCover"))}</button>
+          <button type="button" class="${heroMode==="lyrics"?"active":""}" data-hmode="lyrics">${esc(_tr("detail.tabLyrics"))}</button>
+          <button type="button" class="${heroMode==="edit"?"active":""}" data-hmode="edit">${esc(_tr("detail.tabEdit"))}</button>
+        </div>
+        <button type="button" class="lyric-tool-btn" id="btn-change-cover">${esc(_tr("detail.changeCover"))}</button>
+      </div>
+      ${heroBody}
+    </div>
+
+    <div class="detail-head-info">
+      <input type="text" class="detail-title-input" id="detail-title-input" value="${esc(c.title)}" title="${esc(_tr("detail.titleHint"))}">
+      <div class="detail-meta">${esc(c.model_name || _tr("lib.unknownModel"))} · ${esc(_tr("lib.pitchMeta", { pitch }))} · ${fmtSec(c.duration_seconds)}</div>
+    </div>
+
+    <div class="pitch-map" title="${esc(_tr("detail.pitchMapTitle") + (c.pitch_shift ? _tr("detail.pitchMapShift", { pitch }) : ""))}">
+      <div class="pm-head">
+        <span>${esc(_tr("detail.pitchMapHead"))}</span>
+        <span class="pm-fit">${pmFitText}</span>
+      </div>
+      <div class="pm-row">
+        <span class="pm-lbl is-model">${esc(_tr("detail.pitchMapModel"))}</span>
+        <div class="pm-track">${hasMR ? `<div class="pm-bar is-model" style="${barStyle(mMinM, mMaxM)}"></div>` : ""}</div>
+        <span class="pm-val">${hasMR ? `${midiToNote(mMinM)}–${midiToNote(mMaxM)}` : esc(_tr("detail.undetected"))}</span>
+      </div>
+      <div class="pm-row">
+        <span class="pm-lbl is-song">${esc(_tr("detail.pitchMapSong"))}</span>
+        <div class="pm-track">${hasSR ? `<div class="pm-bar is-song" style="${barStyle(sMinM, sMaxM)}"></div>` : ""}</div>
+        <span class="pm-val">${hasSR ? `${midiToNote(sMinM)}–${midiToNote(sMaxM)}` : esc(_tr("detail.undetected"))}</span>
+      </div>
+      <div class="pm-row pm-scale-row">
+        <span></span>
+        <div class="pm-scale"><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span></div>
+        <span></span>
+      </div>
+    </div>
+
+    ${(c.has_vocals && c.has_inst) ? `
+    <div class="mixer-box">
+      <div class="mixer-head">
+        <span>${esc(_tr("detail.mixerTitle"))}</span>
+        <button type="button" class="btn sm" id="btn-mix-play">${esc(_tr(mixOn && !activeMixer.vocAudio.paused ? "detail.mixerPause" : "detail.mixerPlay"))}</button>
+      </div>
+      <div class="slider-row">
+        <label><span id="d-mix-cur">${fmtSec(mixCur)}</span><span id="d-mix-dur">${fmtSec(mixDur)}</span></label>
+        <input id="d-sl-seek" type="range" min="0" max="${mixMax}" step="0.1" value="${Math.min(mixCur, mixMax)}">
+      </div>
+      <div class="mixer-grid">
+        <div class="slider-row"><label><span>${esc(_tr("detail.mixVoc"))}</span><span id="d-lbl-voc">${fmtDb(vDb)}</span></label><input id="d-sl-voc" type="range" min="-12" max="6" step="0.5" value="${vDb}"></div>
+        <div class="slider-row"><label><span>${esc(_tr("detail.mixInst"))}</span><span id="d-lbl-inst">${fmtDb(iDb)}</span></label><input id="d-sl-inst" type="range" min="-12" max="6" step="0.5" value="${iDb}"></div>
+        ${c.has_backing ? `<div class="slider-row"><label><span>${esc(_tr("detail.mixBack"))}</span><span id="d-lbl-back">${bDb <= -23.5 ? esc(_tr("detail.mixMute")) : fmtDb(bDb)}</span></label><input id="d-sl-back" type="range" min="-24" max="6" step="0.5" value="${bDb}"></div>` : ""}
+        ${c.has_vocals_dry ? `<div class="slider-row"><label><span>${esc(_tr("detail.mixRev"))}</span><span id="d-lbl-rev">${rev.toFixed(2)}</span></label><input id="d-sl-rev" type="range" min="0" max="0.6" step="0.05" value="${rev}"></div>
+        <div class="slider-row"><label><span>${esc(_tr("detail.mixPres"))}</span><span id="d-lbl-pres">${fmtDb(pres)}</span></label><input id="d-sl-pres" type="range" min="-4" max="4" step="0.5" value="${pres}"></div>
+        <div class="slider-row"><label><span>${esc(_tr("detail.mixLc"))}</span><span id="d-lbl-lc">${lc <= 0 ? esc(_tr("detail.mixOff")) : `${lc} Hz`}</span></label><input id="d-sl-lc" type="range" min="0" max="160" step="10" value="${lc}"></div>
+        <div class="slider-row"><label><span>${esc(_tr("detail.mixComp"))}</span><span id="d-lbl-comp">${Math.round(comp * 100)}%</span></label><input id="d-sl-comp" type="range" min="0" max="1" step="0.05" value="${comp}"></div>
+        <div class="slider-row"><label><span>${esc(_tr("detail.mixDly"))}</span><span id="d-lbl-dly">${dly.toFixed(2)}</span></label><input id="d-sl-dly" type="range" min="0" max="0.4" step="0.02" value="${dly}"></div>` : ""}
+      </div>
+      <div style="display:flex;gap:6px;margin-top:3px">
+        <button type="button" class="btn sm" style="flex:1" id="btn-mix-reset">${esc(_tr("btn.reset"))}</button>
+        <button type="button" class="btn sm primary" style="flex:1.5" id="btn-mix-save">${esc(_tr("detail.mixSave"))}</button>
+      </div>
+    </div>` : `<div class="box-card" style="font-size:11px;color:var(--muted)">${esc(_tr("detail.noStems"))}</div>`}
+  `;
+}
+
+/* Dual-track WebAudio Mixer */
+function stopActiveMixer() {
+  if (!activeMixer) return;
+  try { activeMixer.vocAudio.pause(); } catch {}
+  try { activeMixer.instAudio.pause(); } catch {}
+  try { activeMixer.backAudio?.pause(); } catch {}
+  activeMixer = null;
+  const b = $("btn-mix-play");
+  if (b) b.textContent = _tr("detail.mixerPlay");
+  const cur = $("d-mix-cur"), seek = $("d-sl-seek");
+  if (cur) cur.textContent = fmtSec(0);
+  if (seek) seek.value = "0";
+}
+function syncMixerSeek() {
+  if (!activeMixer || activeMixer.id !== selectedCoverId) return;
+  const v = activeMixer.vocAudio, seek = $("d-sl-seek");
+  const cur = $("d-mix-cur"), durEl = $("d-mix-dur");
+  const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+  const t = v.currentTime || 0;
+  if (durEl && dur > 0) durEl.textContent = fmtSec(dur);
+  if (seek && dur > 0) seek.max = String(dur);
+  if (seek && !seek.matches(":active")) {
+    seek.value = String(dur > 0 ? Math.min(t, dur) : t);
+    if (cur) cur.textContent = fmtSec(t);
+  }
+}
+function getOrCreateMixer(c) {
+  if (activeMixer && activeMixer.id === c.id) return activeMixer;
+  stopActiveMixer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const vocAudio = new Audio(c.vocals_url), instAudio = new Audio(c.inst_url);
+  vocAudio.preload = "auto"; instAudio.preload = "auto";
+  const vocGain = ctx.createGain(), instGain = ctx.createGain(), masterGain = ctx.createGain();
+  const presFilter = ctx.createBiquadFilter();
+  const basePres = Number(c.presence_db || 0);
+  presFilter.type = "highshelf"; presFilter.frequency.value = 3000;
+  presFilter.gain.value = Number($("d-sl-pres")?.value ?? basePres) - basePres;
+  masterGain.gain.value = mainAudio.volume;
+  ctx.createMediaElementSource(vocAudio).connect(presFilter).connect(vocGain).connect(masterGain);
+  ctx.createMediaElementSource(instAudio).connect(instGain).connect(masterGain);
+  let backAudio = null, backGain = null;
+  if (c.has_backing && c.backing_url) {
+    backAudio = new Audio(c.backing_url); backAudio.preload = "auto";
+    backGain = ctx.createGain();
+    const bVal = Number($("d-sl-back")?.value ?? c.backing_gain_db ?? 0);
+    backGain.gain.value = bVal <= -23.5 ? 0 : Math.pow(10, bVal / 20);
+    ctx.createMediaElementSource(backAudio).connect(backGain).connect(masterGain);
+  }
+  masterGain.connect(ctx.destination);
+  vocGain.gain.value = Math.pow(10, Number($("d-sl-voc")?.value ?? c.vocal_gain_db ?? 0) / 20);
+  instGain.gain.value = Math.pow(10, Number($("d-sl-inst")?.value ?? c.inst_gain_db ?? 0) / 20);
+  activeMixer = { id: c.id, ctx, vocAudio, instAudio, backAudio, vocGain, instGain, backGain, presFilter, basePres, masterGain };
+  const end = () => { if (activeMixer && activeMixer.id === c.id) stopActiveMixer(); };
+  vocAudio.addEventListener("loadedmetadata", syncMixerSeek);
+  vocAudio.addEventListener("timeupdate", syncMixerSeek);
+  vocAudio.addEventListener("ended", end); instAudio.addEventListener("ended", end);
+  if (backAudio) backAudio.addEventListener("ended", end);
+  return activeMixer;
+}
+
+/* Context Menu */
+function openCtxMenu(cid, x, y) {
+  const c = covers.find((k) => k.id === cid);
+  if (!c) return;
+  ctxCoverId = cid;
+  const m = $("ctx-menu");
+  m.innerHTML = `
+    <button class="ctx-item" data-ctx="play">${esc(_tr("ctx.playMix"))}</button>
+    ${c.has_vocals ? `<button class="ctx-item" data-ctx="vocals">${esc(_tr("ctx.playVocals"))}</button>` : ""}
+    ${c.has_inst ? `<button class="ctx-item" data-ctx="inst">${esc(_tr("ctx.playInst"))}</button>` : ""}
+    <a class="ctx-item" href="${esc(c.audio_url)}?download=1" download>${esc(_tr("ctx.downloadWav"))}</a>
+    <hr class="ctx-sep">
+    <button class="ctx-item" data-ctx="like">${esc(_tr(c.liked ? "lib.unlike" : "lib.like"))}</button>
+    <button class="ctx-item" data-ctx="rename">${esc(_tr("ctx.rename"))}</button>
+    <button class="ctx-item" data-ctx="cover">${esc(_tr("ctx.uploadCover"))}</button>
+    <button class="ctx-item" data-ctx="reset-cover">${esc(_tr("ctx.resetCover"))}</button>
+    <hr class="ctx-sep">
+    <button class="ctx-item danger" data-ctx="delete">${esc(_tr("ctx.deleteCover"))}</button>
+  `;
+  m.hidden = false;
+  const rect = m.getBoundingClientRect();
+  m.style.left = `${Math.min(window.innerWidth - rect.width - 10, x)}px`;
+  m.style.top = `${Math.min(window.innerHeight - rect.height - 10, y)}px`;
+}
+
+/* Logs Modal */
+async function refreshLogs() {
+  try {
+    const res = await api("/api/studio/rvc/logs");
+    const pre = $("logs-content");
+    pre.textContent = (res.logs || []).join("\n") || _tr("modal.logsEmpty");
+    pre.scrollTop = pre.scrollHeight;
+  } catch (err) { $("logs-content").textContent = err.message; }
+}
+$("btn-logs-open").addEventListener("click", () => {
+  $("modal-logs").hidden = false;
+  refreshLogs();
+  clearInterval(logTimer);
+  logTimer = setInterval(refreshLogs, 2000);
+});
+$("btn-logs-close").addEventListener("click", () => { $("modal-logs").hidden = true; clearInterval(logTimer); });
+let confirmResolver = null, confirmRequireText = "";
+function closeConfirm(ok) {
+  $("modal-confirm").hidden = true;
+  const r = confirmResolver;
+  confirmResolver = null;
+  confirmRequireText = "";
+  if (r) r(Boolean(ok));
+}
+function askConfirm({ title = _tr("modal.confirmTitle"), message = "", okText = _tr("btn.confirm"), requireText = "" } = {}) {
+  if (confirmResolver) closeConfirm(false);
+  confirmRequireText = requireText;
+  $("confirm-title").textContent = title;
+  $("confirm-msg").textContent = message;
+  const okBtn = $("btn-confirm-ok");
+  okBtn.textContent = okText;
+  const wrap = $("confirm-input-wrap"), inp = $("confirm-input");
+  if (requireText) {
+    wrap.hidden = false;
+    inp.value = "";
+    inp.placeholder = _tr("modal.confirmPlaceholder", { text: requireText });
+    okBtn.disabled = true;
+  } else {
+    wrap.hidden = true;
+    okBtn.disabled = false;
+  }
+  $("modal-confirm").hidden = false;
+  setTimeout(() => (requireText ? inp : okBtn).focus(), 0);
+  return new Promise((resolve) => { confirmResolver = resolve; });
+}
+$("confirm-input").addEventListener("input", () => {
+  if (!confirmRequireText) return;
+  $("btn-confirm-ok").disabled = $("confirm-input").value.trim().toLowerCase() !== confirmRequireText.toLowerCase();
+});
+$("confirm-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !$("btn-confirm-ok").disabled) closeConfirm(true);
+  else if (e.key === "Escape") closeConfirm(false);
+});
+$("btn-confirm-ok").addEventListener("click", () => { if (!$("btn-confirm-ok").disabled) closeConfirm(true); });
+$("btn-confirm-cancel").addEventListener("click", () => closeConfirm(false));
+$("modal-confirm").addEventListener("click", (e) => { if (e.target === $("modal-confirm")) closeConfirm(false); });
+
+$("btn-logs-clear").addEventListener("click", async () => {
+  if (!(await askConfirm({ title: _tr("modal.clearLogsTitle"), message: _tr("modal.clearLogsMsg"), okText: _tr("modal.clearLogsOk") }))) return;
+  await api("/api/studio/rvc/logs/clear", { method: "POST" });
+  refreshLogs();
+});
+$("btn-logs-copy").addEventListener("click", () => { navigator.clipboard?.writeText($("logs-content").textContent); showToast(_tr("toast.copied"), "ok"); });
+
+/* Events */
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("#ctx-menu") && !e.target.closest("[data-menu-cid]")) $("ctx-menu").hidden = true;
+  if (!e.target.closest("#status-pop") && !e.target.closest("#btn-status-pill")) $("status-pop").hidden = true;
+  if (!e.target.closest(".filter-anchor")) $("filter-popover").classList.remove("open");
+
+  if (e.target.closest("#detail-close")) return setDetailOpen(false);
+  if (e.target.closest("#btn-lyric-expand")) {
+    lyricsExpanded = !lyricsExpanded;
+    lyricBoxHeight = 0;
+    return renderDetailDrawer();
+  }
+  if (e.target.closest("#btn-import-lyrics")) return $("lyrics-import-input").click();
+
+  const nav = e.target.closest(".rail-btn[data-nav]");
+  if (nav) return switchTab(nav.dataset.nav);
+  const tab = e.target.closest(".seg-tab[data-tab]");
+  if (tab) return switchTab(tab.dataset.tab);
+
+  const likeBtn = e.target.closest("[data-like-cid]");
+  if (likeBtn) return toggleLike(likeBtn.dataset.likeCid);
+  const menuBtn = e.target.closest("[data-menu-cid]");
+  if (menuBtn) {
+    const r = menuBtn.getBoundingClientRect();
+    return openCtxMenu(menuBtn.dataset.menuCid, r.left - 120, r.bottom + 4);
+  }
+  const playBtn = e.target.closest("[data-play-cid]");
+  if (playBtn) {
+    const id = playBtn.dataset.playCid;
+    if (selectedCoverId === id && playing) { mainAudio.pause(); playing = false; renderCovers(); return syncPlayerUI(); }
+    return selectCover(id, true);
+  }
+  const card = e.target.closest(".song-item[data-cid]");
+  if (card) return selectCover(card.dataset.cid, card.dataset.cid !== selectedCoverId && playing);
+
+  const useBtn = e.target.closest("[data-use]");
+  if (useBtn) { $("conv-model").value = useBtn.dataset.use; updateRailModelLabel(); updateRangeHint(); savePrefs(); return switchTab("convert"); }
+  const delM = e.target.closest("[data-del-model]");
+  if (delM) {
+    const id = delM.dataset.delModel;
+    const m = models.find((x) => x.id === id);
+    const ok = await askConfirm({
+      title: _tr("modal.delModelTitle"),
+      message: _tr("modal.delModelMsg", { name: m ? m.name : _tr("modal.delModelFallback") }),
+      okText: _tr("modal.delModelOk"),
+      requireText: "yes",
+    });
+    if (!ok) return;
+    try { await api(`/api/studio/rvc/models/${encodeURIComponent(id)}`, { method: "DELETE" }); showToast(_tr("toast.modelDeleted"), "ok"); await refreshLists(); }
+    catch (err) { showToast(err.message, "err"); }
+    return;
+  }
+
+  const ctx = e.target.closest("[data-ctx]");
+  if (ctx) {
+    const act = ctx.dataset.ctx, id = ctxCoverId;
+    $("ctx-menu").hidden = true;
+    const c = covers.find((x) => x.id === id);
+    if (!c) return;
+    if (act === "play") { activeStem = "mix"; selectCover(id, true); }
+    else if (act === "vocals" || act === "inst") { activeStem = act; await selectCover(id, false); syncPlayerUI(true, true); }
+    else if (act === "like") { toggleLike(id); }
+    else if (act === "rename") {
+      const nt = prompt(_tr("modal.renamePrompt"), c.title);
+      if (nt && nt.trim()) {
+        await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}/rename`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: nt.trim() }) });
+        showToast(_tr("toast.renamed"), "ok"); refreshLists();
+      }
+    } else if (act === "cover") { selectedCoverId = id; $("cover-upload-input").click(); }
+    else if (act === "reset-cover") {
+      await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}/cover?reset=1`, { method: "POST" });
+      c._cv = Date.now(); showToast(_tr("toast.coverReset"), "ok"); renderCovers(); renderDetailDrawer(); syncPlayerUI();
+    } else if (act === "delete") {
+      if (!(await askConfirm({ title: _tr("modal.delCoverTitle"), message: _tr("modal.delCoverMsg", { name: c.title }), okText: _tr("modal.delModelOk") }))) return;
+      stopActiveMixer();
+      await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (selectedCoverId === id) selectedCoverId = "";
+      showToast(_tr("toast.deleted"), "ok"); await refreshLists();
+    }
+    return;
+  }
+
+  const hm = e.target.closest("[data-hmode]");
+  if (hm) { heroMode = hm.dataset.hmode; renderDetailDrawer(); return; }
+  const seekL = e.target.closest("[data-seek]");
+  if (seekL) {
+    const t = Number(seekL.dataset.seek);
+    if (Number.isFinite(t)) {
+      if (mainAudio.dataset.cid !== selectedCoverId) syncPlayerUI(true, false);
+      mainAudio.currentTime = t;
+      mainAudio.play().then(() => { playing = true; syncPlayerUI(); }).catch(() => {});
+    }
+    return;
+  }
+  const calBtn = e.target.closest("[data-cal]");
+  if (calBtn && selectedCoverId) {
+    const next = calBtn.dataset.cal === "reset" ? 0 : loadLyricCal(selectedCoverId) + Number(calBtn.dataset.cal);
+    saveLyricCal(selectedCoverId, Math.round(next * 10) / 10);
+    await loadLyrics(selectedCoverId);
+    renderDetailDrawer();
+    return;
+  }
+  if (e.target.id === "btn-change-cover") return $("cover-upload-input").click();
+  if (e.target.id === "btn-save-lyrics" && selectedCoverId) {
+    const text = $("lyrics-ta").value;
+    await api(`/api/studio/rvc/covers/${encodeURIComponent(selectedCoverId)}/lyrics`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lyrics: text }) });
+    lyricsCache[selectedCoverId] = text;
+    const c = covers.find((x) => x.id === selectedCoverId); if (c) c.has_lyrics = Boolean(text.trim());
+    await loadLyrics(selectedCoverId); heroMode = "lyrics"; renderCovers(); renderDetailDrawer();
+    return showToast(_tr("toast.lyricsSaved"), "ok");
+  }
+  if (e.target.id === "btn-align-lyrics" && selectedCoverId) {
+    const id = selectedCoverId;
+    const text = ($("lyrics-ta")?.value ?? lyricsCache[id] ?? "").trim();
+    if (!text) return showToast(_tr("toast.lyricsNeedText"), "err");
+    e.target.disabled = true; e.target.textContent = _tr("detail.aligning");
+    showToast(_tr("toast.aligning"));
+    try {
+      const res = await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}/lyrics/align`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lyrics: text }),
+      });
+      const aligned = res.lyrics || "";
+      lyricsCache[id] = aligned;
+      const c = covers.find((x) => x.id === id); if (c) c.has_lyrics = true;
+      if (selectedCoverId === id) {
+        await loadLyrics(id);
+        renderCovers();
+        if (heroMode === "edit") {
+          const ta = $("lyrics-ta"); if (ta) ta.value = aligned;
+        } else {
+          heroMode = "lyrics";
+          renderDetailDrawer();
+        }
+      } else {
+        renderCovers();
+      }
+      showToast(_tr("toast.alignDone"), "ok");
+    } catch (err) {
+      showToast(_tr("toast.alignFail", { msg: err.message }), "err");
+      e.target.disabled = false; e.target.textContent = _tr("detail.alignBtn");
+    }
+    return;
+  }
+  if (e.target.id === "btn-mix-play" && selectedCoverId) {
+    const c = covers.find((x) => x.id === selectedCoverId); if (!c) return;
+    mainAudio.pause(); playing = false; $("btn-play").innerHTML = PLAY_SVG;
+    if (activeMixer && activeMixer.id === c.id && !activeMixer.vocAudio.paused) {
+      activeMixer.vocAudio.pause(); activeMixer.instAudio.pause(); activeMixer.backAudio?.pause(); e.target.textContent = _tr("detail.mixerPlay"); return;
+    }
+    const m = getOrCreateMixer(c);
+    if (m.ctx.state === "suspended") await m.ctx.resume();
+    const seekVal = Number($("d-sl-seek")?.value || 0);
+    if (m.vocAudio.paused && seekVal > 0 && Math.abs(m.vocAudio.currentTime - seekVal) > 0.25) {
+      m.vocAudio.currentTime = seekVal;
+    }
+    m.instAudio.currentTime = m.vocAudio.currentTime;
+    const plays = [m.vocAudio.play(), m.instAudio.play()];
+    if (m.backAudio) { m.backAudio.currentTime = m.vocAudio.currentTime; plays.push(m.backAudio.play()); }
+    await Promise.all(plays);
+    e.target.textContent = _tr("detail.mixerPause"); return;
+  }
+  if (e.target.id === "btn-mix-reset") {
+    Object.entries(MIX_DEFAULTS).forEach(([k, d]) => {
+      const el = $(`d-sl-${k}`); if (el) { el.value = d; el.dispatchEvent(new Event("input", { bubbles: true })); }
+    });
+    return;
+  }
+  if (e.target.id === "btn-mix-save" && selectedCoverId) {
+    const payload = { vocal_gain_db: Number($("d-sl-voc")?.value || 0), inst_gain_db: Number($("d-sl-inst")?.value || 0) };
+    if ($("d-sl-back")) payload.backing_gain_db = Number($("d-sl-back").value);
+    if ($("d-sl-rev")) payload.reverb = Number($("d-sl-rev").value);
+    if ($("d-sl-pres")) payload.presence_db = Number($("d-sl-pres").value);
+    if ($("d-sl-lc")) payload.lowcut_hz = Number($("d-sl-lc").value);
+    if ($("d-sl-comp")) payload.comp = Number($("d-sl-comp").value);
+    if ($("d-sl-dly")) payload.delay = Number($("d-sl-dly").value);
+    e.target.disabled = true;
+    try {
+      const res = await api(`/api/studio/rvc/covers/${encodeURIComponent(selectedCoverId)}/remix`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      if (activeMixer?.id === selectedCoverId) stopActiveMixer();
+      const c = covers.find((x) => x.id === selectedCoverId);
+      if (c) { Object.assign(c, res); c._av = Date.now(); delete waveCache[c.id]; loadWaveform(c.id); syncPlayerUI(true, false); }
+      showToast(_tr("toast.remixed"), "ok");
+    } catch (err) { showToast(err.message, "err"); }
+    finally { e.target.disabled = false; }
+    return;
+  }
+});
+
+/* Drawer mixer sliders live update */
+$("detail-panel").addEventListener("input", (e) => {
+  const id = e.target.id;
+  if (!id || !id.startsWith("d-sl-")) return;
+  if (id === "d-sl-seek") {
+    const t = Number(e.target.value) || 0;
+    const cur = $("d-mix-cur"); if (cur) cur.textContent = fmtSec(t);
+    if (activeMixer && activeMixer.id === selectedCoverId) {
+      activeMixer.vocAudio.currentTime = t;
+      activeMixer.instAudio.currentTime = t;
+      if (activeMixer.backAudio) activeMixer.backAudio.currentTime = t;
+    }
+    return;
+  }
+  const k = id.slice(5), val = Number(e.target.value) || 0;
+  const lbl = $(`d-lbl-${k}`);
+  if (lbl) {
+    lbl.textContent = k === "rev" || k === "dly" ? val.toFixed(2)
+      : k === "lc" ? (val <= 0 ? _tr("detail.mixOff") : `${val} Hz`)
+      : k === "comp" ? `${Math.round(val * 100)}%`
+      : (k === "back" && val <= -23.5 ? _tr("detail.mixMute") : fmtDb(val));
+  }
+  if (activeMixer && activeMixer.id === selectedCoverId) {
+    if (k === "voc" || k === "inst") (k === "voc" ? activeMixer.vocGain : activeMixer.instGain).gain.value = Math.pow(10, val / 20);
+    else if (k === "back" && activeMixer.backGain) activeMixer.backGain.gain.value = val <= -23.5 ? 0 : Math.pow(10, val / 20);
+    else if (k === "pres" && activeMixer.presFilter) activeMixer.presFilter.gain.value = val - activeMixer.basePres;
+  }
+});
+const MIX_DEFAULTS = { voc: "0", inst: "0", back: "0", rev: "0.15", pres: "0", lc: "0", comp: "0", dly: "0" };
+$("detail-panel").addEventListener("wheel", (e) => {
+  const el = e.target;
+  if (!el.id?.startsWith("d-sl-") || el.id === "d-sl-seek") return;
+  e.preventDefault();
+  const step = Number(el.step) || 0.1, min = Number(el.min), max = Number(el.max);
+  const next = Math.max(min, Math.min(max, Number((Number(el.value) + (e.deltaY < 0 ? step : -step)).toFixed(4))));
+  if (next !== Number(el.value)) { el.value = String(next); el.dispatchEvent(new Event("input", { bubbles: true })); }
+}, { passive: false });
+$("detail-panel").addEventListener("dblclick", (e) => {
+  const el = e.target;
+  if (!el.id?.startsWith("d-sl-") || el.id === "d-sl-seek") return;
+  const d = MIX_DEFAULTS[el.id.slice(5)];
+  if (d !== undefined) { el.value = d; el.dispatchEvent(new Event("input", { bubbles: true })); }
+});
+
+/* Cover upload */
+$("cover-upload-input").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = "";
+  if (!f || !selectedCoverId) return;
+  try {
+    const res = await fetch(`/api/studio/rvc/covers/${encodeURIComponent(selectedCoverId)}/cover`, {
+      method: "POST", headers: { "X-Filename": encodeURIComponent(f.name) }, body: f,
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || _tr("toast.uploadErr"));
+    const c = covers.find((x) => x.id === selectedCoverId); if (c) c._cv = Date.now();
+    showToast(_tr("toast.coverUpdated"), "ok"); renderCovers(); renderDetailDrawer(); syncPlayerUI();
+  } catch (err) { showToast(err.message, "err"); }
+});
+
+/* Player Controls */
+$("btn-play").addEventListener("click", () => {
+  if (!selectedCoverId) return covers[0] ? selectCover(covers[0].id, true) : null;
+  stopActiveMixer();
+  if (mainAudio.paused) {
+    if (mainAudio.dataset.cid !== selectedCoverId) syncPlayerUI(true, true);
+    else mainAudio.play().then(() => {
+      playing = true;
+      $("btn-play").innerHTML = PAUSE_SVG;
+      if (parsedLyrics.length && heroMode !== "lyrics") { heroMode = "lyrics"; renderDetailDrawer(); }
+      renderCovers();
+    }).catch(() => {});
+  } else { mainAudio.pause(); playing = false; $("btn-play").innerHTML = PLAY_SVG; renderCovers(); }
+});
+const stepCover = (dir) => {
+  const list = getFilteredCovers();
+  if (!list.length) return;
+  const i = list.findIndex((x) => x.id === selectedCoverId);
+  const next = list[(i + dir + list.length) % list.length];
+  if (next) selectCover(next.id, playing);
+};
+$("btn-prev").addEventListener("click", () => stepCover(-1));
+$("btn-next").addEventListener("click", () => stepCover(1));
+$("stem-switch").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-stem]");
+  if (!b || b.disabled || !selectedCoverId) return;
+  activeStem = b.dataset.stem;
+  syncPlayerUI(true, playing);
+});
+try {
+  const savedVol = Number(localStorage.getItem("yoyo_player_vol"));
+  if (localStorage.getItem("yoyo_player_vol") !== null && Number.isFinite(savedVol)) {
+    const v = Math.min(1, Math.max(0, savedVol));
+    mainAudio.volume = v; $("player-vol").value = String(v);
+    if (v > 0) lastVol = v;
+  }
+} catch {}
+const savePlayerVol = (v) => {
+  if (activeMixer?.masterGain) activeMixer.masterGain.gain.value = v;
+  try { localStorage.setItem("yoyo_player_vol", String(v)); } catch {}
+};
+$("player-vol").addEventListener("input", (e) => {
+  const v = Number(e.target.value);
+  mainAudio.volume = v;
+  if (v > 0) lastVol = v;
+  savePlayerVol(v);
+});
+$("btn-mute").addEventListener("click", () => {
+  if (mainAudio.volume > 0) { lastVol = mainAudio.volume; mainAudio.volume = 0; $("player-vol").value = "0"; }
+  else { mainAudio.volume = lastVol || 1; $("player-vol").value = String(mainAudio.volume); }
+  savePlayerVol(mainAudio.volume);
+});
+$("bar-detail").addEventListener("click", () => setDetailOpen(!detailOpen));
+mainAudio.addEventListener("play", () => {
+  ensureWaveAnalyser();
+  startWaveAnim();
+});
+mainAudio.addEventListener("pause", () => {
+  stopWaveAnim();
+  drawWaveform(getPlayRatio());
+});
+mainAudio.addEventListener("seeked", () => {
+  drawWaveform(getPlayRatio());
+});
+mainAudio.addEventListener("timeupdate", () => {
+  $("player-cur").textContent = fmtSec(mainAudio.currentTime);
+  if (mainAudio.duration) $("player-dur").textContent = fmtSec(mainAudio.duration);
+  if (mainAudio.paused) drawWaveform(getPlayRatio());
+  syncLyricScroll(mainAudio.currentTime || 0);
+});
+mainAudio.addEventListener("ended", () => {
+  playing = false;
+  stopWaveAnim();
+  drawWaveform(getPlayRatio());
+  $("btn-play").innerHTML = PLAY_SVG;
+  renderCovers();
+});
+
+/* Filter / Sort Popover & Inline Title / Lyrics Drag & Dblclick Calibration */
+async function toggleLike(id) {
+  const c = covers.find((x) => x.id === id);
+  if (!c) return;
+  const next = !c.liked;
+  c.liked = next;
+  renderCovers();
+  try {
+    await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}/like`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ liked: next }) });
+  } catch (err) {
+    c.liked = !next;
+    renderCovers();
+    showToast(err.message, "err");
+  }
+}
+$("btn-filter-pop").addEventListener("click", () => $("filter-popover").classList.toggle("open"));
+$("quick-liked").addEventListener("click", () => { likedOnly = !likedOnly; renderCovers(); });
+$("flt-liked-only").addEventListener("change", (e) => { likedOnly = e.target.checked; renderCovers(); });
+$("lib-filter-model").addEventListener("change", (e) => { filterModelId = e.target.value; renderCovers(); });
+$("lib-sort").addEventListener("change", (e) => { sortMode = e.target.value; savePrefs(); renderCovers(); });
+$("btn-filter-reset").addEventListener("click", () => {
+  filterModelId = ""; sortMode = "newest"; likedOnly = false;
+  $("lib-filter-model").value = ""; $("lib-sort").value = "newest";
+  savePrefs(); renderCovers();
+});
+$("lyrics-import-input").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0]; e.target.value = "";
+  if (!f || !selectedCoverId) return;
+  const text = await f.text();
+  const ta = $("lyrics-ta");
+  if (ta) ta.value = text;
+  showToast(_tr("toast.lyricsLoaded", { name: f.name }), "ok");
+});
+$("detail-panel").addEventListener("change", async (e) => {
+  if (e.target.id !== "detail-title-input" || !selectedCoverId) return;
+  const nt = e.target.value.trim();
+  const c = covers.find((x) => x.id === selectedCoverId);
+  if (!nt || !c || nt === c.title) { if (c) e.target.value = c.title; return; }
+  try {
+    await api(`/api/studio/rvc/covers/${encodeURIComponent(c.id)}/rename`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: nt }) });
+    c.title = nt; renderCovers(); syncPlayerUI(); showToast(_tr("toast.titleSaved"), "ok");
+  } catch (err) { showToast(err.message, "err"); }
+});
+$("detail-panel").addEventListener("keydown", (e) => {
+  if (e.target.id === "detail-title-input" && e.key === "Enter") e.target.blur();
+});
+$("detail-panel").addEventListener("dblclick", async (e) => {
+  const line = e.target.closest(".lyric-line[data-seek]");
+  if (!line || !selectedCoverId || !mainAudio.duration) return;
+  const lineT = Number(line.dataset.seek);
+  const nextCal = Math.round((loadLyricCal(selectedCoverId) + (mainAudio.currentTime - lineT)) * 10) / 10;
+  saveLyricCal(selectedCoverId, nextCal);
+  await loadLyrics(selectedCoverId);
+  renderDetailDrawer();
+  showToast(_tr("toast.calSaved", { val: (nextCal >= 0 ? "+" : "") + nextCal.toFixed(1) }), "ok");
+});
+$("detail-panel").addEventListener("pointerdown", (e) => {
+  if (e.target.id !== "detail-lyrics-resize") return;
+  const box = $("detail-cover-box");
+  if (!box) return;
+  e.preventDefault();
+  const startY = e.clientY, startH = box.getBoundingClientRect().height;
+  const panelH = $("detail-in")?.clientHeight || window.innerHeight;
+  const maxH = Math.max(260, Math.round(panelH * 0.85));
+  lyricsExpanded = false;
+  box.classList.remove("expanded");
+  box.classList.add("resizing");
+  e.target.setPointerCapture?.(e.pointerId);
+  const move = (ev) => {
+    lyricBoxHeight = Math.max(180, Math.min(maxH, Math.round(startH + (ev.clientY - startY))));
+    box.style.height = `${lyricBoxHeight}px`;
+  };
+  const up = () => {
+    box.classList.remove("resizing");
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+});
+
+/* Global Keyboard Shortcuts */
+document.addEventListener("keydown", (e) => {
+  const inAudioModal = !$("modal-record").hidden || !$("modal-settings").hidden;
+  // Block remote voice-key HID mappings (F5/Browser* reload/nav) while settings or recording booth is open
+  if (inAudioModal && (e.key === "F5" || e.code === "F5" || e.key === "BrowserRefresh" || e.key === "BrowserBack" || e.key === "BrowserForward" || e.key === "BrowserSearch" || e.key === "BrowserHome")) {
+    e.preventDefault();
+    return;
+  }
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
+  if (!$("modal-record").hidden) {
+    if (e.code === "Space") { e.preventDefault(); toggleRecording(); return; }
+    if (e.code === "Escape") {
+      if (!$("modal-confirm").hidden) { closeConfirm(false); return; }
+      if (recState.recording || recState.testing) return;
+      closeRecModal();
+      return;
+    }
+    return;
+  }
+  if (e.code === "Space") { e.preventDefault(); $("btn-play").click(); }
+  else if (e.code === "ArrowLeft" && mainAudio.duration) { mainAudio.currentTime = Math.max(0, mainAudio.currentTime - 5); }
+  else if (e.code === "ArrowRight" && mainAudio.duration) { mainAudio.currentTime = Math.min(mainAudio.duration, mainAudio.currentTime + 5); }
+  else if (e.code === "ArrowUp") { e.preventDefault(); stepCover(-1); }
+  else if (e.code === "ArrowDown") { e.preventDefault(); stepCover(1); }
+  else if (e.code === "Escape") {
+    if (!$("modal-confirm").hidden) { closeConfirm(false); return; }
+    if (!$("modal-merge").hidden) { if (!mergeBusy) closeMergeModal(); return; }
+    if (!$("modal-settings").hidden) { if (!settingsMicTesting) closeSettingsModal(); return; }
+    $("modal-logs").hidden = true; $("ctx-menu").hidden = true; $("status-pop").hidden = true; $("filter-popover").classList.remove("open"); clearInterval(logTimer);
+  }
+});
+
+/* Misc UI Bindings */
+$("btn-rail-toggle").addEventListener("click", () => { $("left-rail").classList.toggle("collapsed"); savePrefs(); });
+$("btn-rail-model").addEventListener("click", () => switchTab("convert"));
+$("btn-status-pill").addEventListener("click", () => { $("status-pop").hidden = !$("status-pop").hidden; });
+$("btn-view-list").addEventListener("click", () => setViewMode("list"));
+$("btn-view-grid").addEventListener("click", () => setViewMode("grid"));
+$("btn-refresh").addEventListener("click", refreshLists);
+$("lib-search").addEventListener("input", (e) => { searchQ = e.target.value.trim(); renderCovers(); renderModels(); });
+
+document.querySelectorAll("#conv-presets .preset").forEach((b) => b.addEventListener("click", () => applyConvPreset(b.dataset.preset)));
+function setPresetUI(key) {
+  activePreset = key;
+  document.querySelectorAll("#conv-presets .preset").forEach((b) => b.classList.toggle("active", b.dataset.preset === key));
+  $("conv-preset-hint").textContent = CONV_PRESETS[key] ? _tr(CONV_PRESETS[key].hintKey) : _tr("preset.customHint");
+}
+function applyConvPreset(key) {
+  const p = CONV_PRESETS[key]; if (!p) return;
+  $("conv-index").value = String(p.index); $("val-index").textContent = String(p.index);
+  $("conv-protect").value = String(p.protect); $("val-protect").textContent = String(p.protect);
+  $("conv-reverb").value = String(p.reverb); $("val-reverb").textContent = String(p.reverb);
+  $("conv-gain").value = String(p.gain); $("val-gain").textContent = String(p.gain);
+  $("conv-no-karaoke").checked = p.noKaraoke;
+  setPresetUI(key); savePrefs();
+}
+function syncPresetFromInputs() {
+  const hit = Object.keys(CONV_PRESETS).find((k) => {
+    const p = CONV_PRESETS[k];
+    return p.index === Number($("conv-index").value) && p.protect === Number($("conv-protect").value)
+      && p.reverb === Number($("conv-reverb").value) && p.gain === Number($("conv-gain").value)
+      && p.noKaraoke === $("conv-no-karaoke").checked;
+  });
+  setPresetUI(hit || "custom");
+}
+[["conv-reverb","val-reverb"],["conv-gain","val-gain"],["conv-index","val-index"],["conv-protect","val-protect"]]
+  .forEach(([id, out]) => $(id).addEventListener("input", () => { $(out).textContent = $(id).value; syncPresetFromInputs(); savePrefs(); }));
+function syncPitchOptions(autoCross = false) {
+  const sel = $("conv-pitch"), autoOpt = sel.querySelector('option[value="auto"]');
+  const isCross = $("conv-cross-gender").value !== "off";
+  autoOpt.hidden = !isCross; autoOpt.disabled = !isCross;
+  if (!isCross && sel.value === "auto") sel.value = "0";
+  else if (isCross && autoCross && sel.value === "0") sel.value = "auto";
+  $("conv-pitch-custom-wrap").hidden = sel.value !== "custom";
+}
+function hasAvailableBaseForSr() {
+  const bases = window._pretrainedBases; if (!bases) return true;
+  const srTag = Number($("train-sr").value) === 48000 ? "48k" : "40k";
+  return Object.values(bases).some((m) => Boolean(m && m[srTag]));
+}
+$("conv-model").addEventListener("change", () => { updateRailModelLabel(); updateRangeHint(); savePrefs(); });
+$("conv-pitch").addEventListener("change", () => { $("conv-pitch-custom-wrap").hidden = $("conv-pitch").value !== "custom"; savePrefs(); });
+$("conv-cross-gender").addEventListener("change", () => { syncPitchOptions(true); savePrefs(); });
+$("train-sr").addEventListener("change", () => { _srReady = hasAvailableBaseForSr(); syncPrimaryBtnState(); savePrefs(); });
+$("btn-apply-pitch").addEventListener("click", () => {
+  if (suggestedPitch === null) return;
+  if (suggestedPitch === 0) { $("conv-pitch").value = "0"; $("conv-pitch-custom-wrap").hidden = true; }
+  else { $("conv-pitch").value = "custom"; $("conv-pitch-custom").value = String(suggestedPitch); $("conv-pitch-custom-wrap").hidden = false; }
+  savePrefs();
+});
+$("btn-analyze-song").addEventListener("click", async () => {
+  if (!convFile) return showToast(_tr("toast.needSong"), "err");
+  try {
+    showToast(_tr("toast.uploadingAnalyze"));
+    const uploadId = await uploadFile(convFile);
+    await api("/api/studio/rvc/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upload_id: uploadId, title: convFile.name.replace(/\.[^.]+$/, ""), no_karaoke: $("conv-no-karaoke").checked, karaoke_model: $("conv-karaoke-model").value }) });
+    showToast(_tr("toast.analyzeStarted"), "ok"); pollStatus();
+  } catch (err) { showToast(err.message, "err"); }
+});
+
+$("btn-primary-act").addEventListener("click", async () => {
+  if (activeTab === "train") {
+    const name = $("train-name").value.trim();
+    if (!name) return showToast(_tr("toast.needModelName"), "err");
+    if (!trainFiles.length) return showToast(_tr("toast.needRefSong"), "err");
+    $("btn-primary-act").disabled = true;
+    try {
+      const uploadIds = [];
+      for (const f of trainFiles) uploadIds.push(await uploadFile(f));
+      await api("/api/studio/rvc/models/train", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, upload_ids: uploadIds, epochs: Number($("train-epochs").value) || 0, sample_rate: Number($("train-sr").value) || 0, base_model: $("train-base").value || "auto", skip_vocal_sep: $("train-skip-vocal-sep").checked, no_karaoke: $("train-no-karaoke").checked, no_dereverb: $("train-no-dereverb").checked }),
+      });
+      showToast(_tr("toast.trainStarted"), "ok"); pollStatus();
+    } catch (err) { showToast(err.message, "err"); syncPrimaryBtnState(); }
+  } else {
+    const modelId = $("conv-model").value;
+    if (!modelId) return showToast(_tr("toast.needModel"), "err");
+    if (!convFile) return showToast(_tr("toast.needSong"), "err");
+    const pitch = $("conv-pitch").value === "custom" ? String($("conv-pitch-custom").value || "0") : $("conv-pitch").value;
+    $("btn-primary-act").disabled = true;
+    try {
+      const uploadId = await uploadFile(convFile);
+      await api("/api/studio/rvc/convert", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: modelId, upload_id: uploadId, title: convFile.name.replace(/\.[^.]+$/, ""), pitch, index_rate: Number($("conv-index").value), protect: Number($("conv-protect").value), reverb: Number($("conv-reverb").value), vocal_gain_db: Number($("conv-gain").value), no_karaoke: $("conv-no-karaoke").checked, no_dereverb: $("conv-no-dereverb").checked, karaoke_model: $("conv-karaoke-model").value, dereverb_model: $("conv-dereverb-model").value, cross_gender: $("conv-cross-gender").value, smooth_f0: $("conv-smooth-f0").checked }),
+      });
+      showToast(_tr("toast.convertStarted"), "ok"); pollStatus();
+    } catch (err) { showToast(err.message, "err"); syncPrimaryBtnState(); }
+  }
+});
+
+$("btn-import").addEventListener("click", async () => {
+  const pth = $("imp-pth").files[0];
+  if (!pth) return showToast(_tr("toast.needPth"), "err");
+  try {
+    const pthId = await uploadFile(pth);
+    const idx = $("imp-idx").files[0];
+    const idxId = idx ? await uploadFile(idx) : "";
+    await api("/api/studio/rvc/models/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: $("imp-name").value.trim(), pth_upload_id: pthId, index_upload_id: idxId }) });
+    $("imp-name").value = ""; $("imp-pth").value = ""; $("imp-idx").value = "";
+    showToast(_tr("toast.importOk"), "ok"); refreshLists();
+  } catch (err) { showToast(err.message, "err"); }
+});
+
+$("btn-install").addEventListener("click", async () => {
+  try {
+    await api("/api/studio/rvc/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ skip_pretrained: false }) });
+    showToast(_tr("toast.downloadingCore"), "ok"); pollStatus();
+  } catch (err) { showToast(err.message, "err"); }
+});
+
+function syncOptionalModelBadges() {
+  const sep = window._sepModels || {};
+  const bases = window._pretrainedBases || {};
+  const tagTxt = ` (${_tr("opt.notDownloaded")})`;
+  const markOpt = (selId, checkFn) => {
+    const sel = $(selId); if (!sel) return false;
+    let selectedMissing = false;
+    for (const opt of sel.options) {
+      const baseTxt = opt.dataset.i18n ? _tr(opt.dataset.i18n) : (opt.dataset.baseLabel || opt.textContent);
+      opt.dataset.baseLabel = baseTxt;
+      const missing = !checkFn(opt.value);
+      opt.textContent = missing ? baseTxt + tagTxt : baseTxt;
+      if (opt.selected && missing) selectedMissing = true;
+    }
+    return selectedMissing;
+  };
+  const kmMissing = markOpt("conv-karaoke-model", (v) => !sep.karaoke || Boolean(sep.karaoke[v]));
+  const dmMissing = markOpt("conv-dereverb-model", (v) => !sep.dereverb || Boolean(sep.dereverb[v]));
+  if ($("btn-dl-sep-opt")) $("btn-dl-sep-opt").hidden = !(kmMissing || dmMissing) || !_venvReady || _busy;
+
+  const srTag = Number($("train-sr").value) === 48000 ? "48k" : "40k";
+  const baseMissing = markOpt("train-base", (v) => {
+    if (v === "auto") return Object.values(bases).some((m) => Boolean(m && m[srTag]));
+    return !bases[v] || Boolean(bases[v][srTag]);
+  });
+  if ($("btn-dl-base-opt")) $("btn-dl-base-opt").hidden = !baseMissing || !_venvReady || _busy;
+}
+
+$("conv-karaoke-model").addEventListener("change", syncOptionalModelBadges);
+$("conv-dereverb-model").addEventListener("change", syncOptionalModelBadges);
+$("train-base").addEventListener("change", syncOptionalModelBadges);
+$("train-sr").addEventListener("change", syncOptionalModelBadges);
+
+$("btn-dl-sep-opt")?.addEventListener("click", async () => {
+  try {
+    await api("/api/studio/rvc/install", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ only_optional: true, skip_pretrained: true, karaoke_model: $("conv-karaoke-model").value, dereverb_model: $("conv-dereverb-model").value }),
+    });
+    showToast(_tr("toast.downloadingOpt"), "ok"); pollStatus();
+  } catch (err) { showToast(err.message, "err"); }
+});
+
+$("btn-dl-base-opt")?.addEventListener("click", async () => {
+  const srTag = Number($("train-sr").value) === 48000 ? "48k" : "40k";
+  const base = $("train-base").value === "auto" ? "klm43_x3" : $("train-base").value;
+  try {
+    await api("/api/studio/rvc/install", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ only_optional: true, base, sample_rate: srTag }),
+    });
+    showToast(_tr("toast.downloadingOpt"), "ok"); pollStatus();
+  } catch (err) { showToast(err.message, "err"); }
+});
+
+$("btn-cancel").addEventListener("click", async () => {
+  if (!(await askConfirm({ title: _tr("modal.cancelJobTitle"), message: _tr("modal.cancelJobMsg"), okText: _tr("modal.cancelJobOk") }))) return;
+  try { await api("/api/studio/rvc/cancel", { method: "POST" }); showToast(_tr("toast.cancelSent")); }
+  catch (err) { showToast(err.message, "err"); }
+});
+
+/* Polling & Init */
+async function refreshLists() {
+  const [mRes, cRes] = await Promise.all([api("/api/studio/rvc/models"), api("/api/studio/rvc/covers")]);
+  models = mRes.models || [];
+  covers = cRes.covers || [];
+  const fm = $("lib-filter-model");
+  if (fm) {
+    const prev = filterModelId;
+    fm.innerHTML = `<option value="">${esc(_tr("lib.allModels"))}</option>` + models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+    fm.value = models.some((m) => m.id === prev) ? prev : "";
+    filterModelId = fm.value;
+  }
+  updateLibCount();
+  renderModels();
+  renderCovers();
+  if (selectedCoverId && covers.some((c) => c.id === selectedCoverId)) {
+    loadWaveform(selectedCoverId);
+    await loadLyrics(selectedCoverId);
+  }
+  renderDetailDrawer();
+  syncPlayerUI(false, false);
+}
+function sysColor(pct) { return pct >= 90 ? "var(--danger)" : pct >= 70 ? "var(--warn)" : "var(--ok)"; }
+function renderSystemStats(sys) {
+  if (!sys) return;
+  const setM = (id, pct, txt) => {
+    $(`sys-${id}-val`).textContent = txt;
+    const bar = $(`sys-${id}-bar`);
+    bar.style.width = typeof pct === "number" ? `${Math.max(0, Math.min(100, pct)).toFixed(1)}%` : "0%";
+    if (typeof pct === "number") bar.style.backgroundColor = sysColor(pct);
+  };
+  setM("cpu", sys.cpu_pct, typeof sys.cpu_pct === "number" ? `${sys.cpu_pct.toFixed(1)}%` : _tr("status.sampling"));
+  setM("ram", sys.ram_pct, typeof sys.ram_used_gb === "number" ? `${sys.ram_used_gb.toFixed(1)}/${sys.ram_total_gb.toFixed(1)}G` : "--");
+  const g = sys.gpu;
+  if (g && typeof g.vram_pct === "number") {
+    setM("vram", g.vram_pct, `${g.vram_used_gb.toFixed(1)}/${g.vram_total_gb.toFixed(1)}G (${Math.round(g.vram_pct)}%)`);
+    $("env-lbl").textContent = _envReady ? `${_tr("status.ready")} · VRAM ${Math.round(g.vram_pct)}%` : _tr("nav.statusMissing");
+  } else {
+    setM("vram", null, _tr("status.unavailable"));
+    $("env-lbl").textContent = _envReady ? _tr("nav.statusReady") : _tr("nav.statusMissing");
+  }
+}
+function renderJobTimer() {
+  const el = $("job-time"); if (!el || $("job-box").hidden) return;
+  if (jobTimer.active) {
+    const dt = jobTimer.syncedAt ? Math.max(0, (Date.now() - jobTimer.syncedAt) / 1000) : 0;
+    el.textContent = _tr("job.elapsed", { time: fmtClock(jobTimer.elapsed + dt) }) + (jobTimer.eta !== null ? _tr("job.eta", { time: fmtClock(Math.max(1, jobTimer.eta - dt)) }) : "");
+  } else el.textContent = jobTimer.elapsed > 0 ? _tr("job.total", { time: fmtClock(jobTimer.elapsed) }) : "";
+}
+async function pollStatus() {
+  try {
+    const st = await api("/api/studio/rvc/status");
+    _venvReady = Boolean(st.venv_ready);
+    _weightsReady = Boolean(st.weights_ready);
+    _envReady = Boolean(st.ready);
+    $("env-dot").className = "dot " + (_envReady ? "ok" : "warn");
+    $("btn-install").hidden = _weightsReady || !_venvReady;
+    $("pop-env-tag").textContent = _envReady ? _tr("status.ready") : _tr("status.missing");
+    $("pop-env-tag").className = "tag " + (_envReady ? "ok" : "warn");
+    if ($("sys-rt-val")) $("sys-rt-val").textContent = _venvReady ? _tr("status.ok") : _tr("status.notInstalled");
+    if ($("sys-cw-val")) $("sys-cw-val").textContent = _weightsReady ? _tr("status.ok") : _tr("status.missingCount", { n: (st.missing_weights || []).length });
+    if ($("sys-tb-val")) $("sys-tb-val").textContent = st.train_ready ? _tr("status.ok") : _tr("status.notInstalled");
+    if ($("sys-missing-list")) {
+      const miss = st.missing_weights || [];
+      $("sys-missing-list").hidden = !miss.length;
+      $("sys-missing-list").textContent = miss.length ? _tr("status.missingList", { list: miss.join(", ") }) : "";
+    }
+    renderSystemStats(st.system);
+    if (st.separator_models) window._sepModels = st.separator_models;
+    if (st.pretrained_bases) { window._pretrainedBases = st.pretrained_bases; _srReady = hasAvailableBaseForSr(); }
+    const job = st.job || {};
+    _busy = Boolean(job.active);
+    syncPrimaryBtnState();
+    syncOptionalModelBadges();
+    const showBox = _busy || Boolean(job.error) || Boolean(job.warning) || (job.finished_at && job.progress >= 1);
+    $("job-box").hidden = !showBox;
+    if (showBox) {
+      const kMap = { train: _tr("job.train"), convert: _tr("job.convert"), install: _tr("job.install"), analyze: _tr("job.analyze") };
+      const pct = Math.round(Math.max(0, Math.min(1, Number(job.progress) || 0)) * 100);
+      $("job-title").textContent = (kMap[job.kind] || _tr("job.generic")) + _tr(_busy ? "job.running" : job.error ? "job.failed" : "job.done");
+      $("job-msg").textContent = job.message || "";
+      $("job-bar").style.width = `${pct}%`;
+      $("job-pct").textContent = `${pct}%`;
+      $("btn-cancel").hidden = !_busy;
+      $("job-warn").hidden = !job.warning; $("job-warn").textContent = job.warning || "";
+      $("job-err").hidden = !job.error; $("job-err").textContent = job.error || "";
+      jobTimer = { active: _busy, elapsed: Number(job.elapsed_sec) || 0, eta: typeof job.eta_sec === "number" ? job.eta_sec : null, syncedAt: Date.now() };
+      renderJobTimer();
+    } else jobTimer.active = false;
+    if (lastActive && !_busy) {
+      if (job.kind === "analyze" && !job.error && job.result) songRange = job.result;
+      await refreshLists();
+      if (!job.error) showToast(_tr(job.kind === "convert" ? "toast.convertDone" : "toast.taskDone"), "ok");
+    }
+    lastActive = _busy;
+  } catch {}
+}
+
+/* ==========================================================================
+   Voice Recording Booth (48kHz 16-bit Mono PCM WAV Capture)
+   ========================================================================== */
+const REC_SCRIPTS = [1, 2, 3, 4, 5];
+const REC_TARGET_SR = 48000;
+const recState = {
+  seg: 0,
+  takes: [[], [], [], [], []], // each take: { id, blob, url, duration }
+  recording: false,
+  testing: false,
+  stream: null,
+  ctx: null,
+  srcNode: null,
+  procNode: null,
+  gainNode: null,
+  analyser: null,
+  chunks: [],
+  totalSamples: 0,
+  srcSampleRate: 48000,
+  startedAt: 0,
+  timerId: null,
+  meterRaf: 0,
+  clipUntil: 0,
+  previewAudio: new Audio(),
+  playingTakeId: null,
+  nextTakeSeq: 1,
+  enhanceMode: "studio_eq",
+  enhanceStatus: null,
+  enhancingAll: false,
+};
+
+function getTakeActiveMedia(take) {
+  const ver = take.activeVersion || "raw";
+  if (ver !== "raw" && take.enhanced && take.enhanced[ver]) {
+    return { ...take.enhanced[ver], version: ver };
+  }
+  return { blob: take.blob, url: take.url, version: "raw" };
+}
+
+function revokeTakeUrls(take) {
+  if (take.url) URL.revokeObjectURL(take.url);
+  if (take.enhanced) {
+    Object.values(take.enhanced).forEach((e) => { if (e && e.url) URL.revokeObjectURL(e.url); });
+  }
+}
+
+async function refreshEnhanceStatus() {
+  try {
+    recState.enhanceStatus = await api("/api/studio/rvc/record/enhance/status");
+    const opt = $("rec-enh-mode") && $("rec-enh-mode").querySelector('option[value="resemble"]');
+    if (opt && recState.enhanceStatus && recState.enhanceStatus.resemble) {
+      const st = recState.enhanceStatus.resemble;
+      opt.disabled = !st.available;
+      opt.textContent = !st.available
+        ? _tr("rec.enhResemble")
+        : (st.model_ready ? _tr("rec.enhResemble") : _tr("rec.enhResembleNeedDl"));
+    }
+  } catch {}
+}
+
+async function enhanceSingleTake(take, mode) {
+  if (!take || take.enhancing) return false;
+  if (mode === "resemble" && recState.enhanceStatus && recState.enhanceStatus.resemble && !recState.enhanceStatus.resemble.model_ready) {
+    showToast(_tr("rec.enhFirstDlHint"), "ok");
+  }
+  take.enhancing = true;
+  renderRecModal();
+  try {
+    const res = await fetch(`/api/studio/rvc/record/enhance?mode=${encodeURIComponent(mode)}`, {
+      method: "POST",
+      headers: { "Content-Type": "audio/wav" },
+      body: take.blob,
+    });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    if (!take.enhanced) take.enhanced = {};
+    if (take.enhanced[mode] && take.enhanced[mode].url) URL.revokeObjectURL(take.enhanced[mode].url);
+    const url = URL.createObjectURL(blob);
+    take.enhanced[mode] = { blob, url };
+    take.activeVersion = mode;
+    if (mode === "resemble" && recState.enhanceStatus && recState.enhanceStatus.resemble) {
+      recState.enhanceStatus.resemble.model_ready = true;
+      refreshEnhanceStatus();
+    }
+    if (recState.playingTakeId === take.id) {
+      recState.previewAudio.src = url;
+      recState.previewAudio.play().catch(() => {});
+    }
+    return true;
+  } catch (err) {
+    showToast(_tr("rec.enhFail", { msg: err && err.message ? err.message : String(err) }), "err");
+    return false;
+  } finally {
+    take.enhancing = false;
+    renderRecModal();
+  }
+}
+
+function fmtMMSS(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function resampleLinear(samples, srcRate, dstRate) {
+  if (!samples.length || srcRate === dstRate) return samples;
+  const ratio = srcRate / dstRate;
+  const outLen = Math.max(1, Math.round(samples.length / ratio));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * ratio;
+    const i0 = Math.floor(pos);
+    const i1 = Math.min(samples.length - 1, i0 + 1);
+    const frac = pos - i0;
+    out[i] = samples[i0] * (1 - frac) + samples[i1] * frac;
+  }
+  return out;
+}
+
+function encodeMonoWav16(samples, sampleRate) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const wStr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  wStr(0, "RIFF");
+  v.setUint32(4, 36 + samples.length * 2, true);
+  wStr(8, "WAVE");
+  wStr(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  wStr(36, "data");
+  v.setUint32(40, samples.length * 2, true);
+  let off = 44;
+  for (let i = 0; i < samples.length; i++, off += 2) {
+    const clamped = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(off, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+function stopRecPreview() {
+  recState.previewAudio.pause();
+  recState.previewAudio.currentTime = 0;
+  recState.playingTakeId = null;
+}
+
+recState.previewAudio.addEventListener("ended", () => {
+  recState.playingTakeId = null;
+  renderRecTakes();
+});
+
+const MIC_STORE_KEY = "yoyo_preferred_mic_id";
+let settingsMicTesting = false;
+const getPreferredMicId = () => { try { return localStorage.getItem(MIC_STORE_KEY) || ""; } catch { return ""; } };
+const setPreferredMicId = (id) => {
+  const val = String(id || "");
+  try {
+    if (val) localStorage.setItem(MIC_STORE_KEY, val);
+    else localStorage.removeItem(MIC_STORE_KEY);
+  } catch {}
+  ["rec-mic-sel", "set-mic-sel"].forEach((sid) => {
+    const el = $(sid);
+    if (el && el.value !== val && [...el.options].some((o) => o.value === val)) el.value = val;
+  });
+};
+
+async function refreshRecDevices() {
+  const sels = [$("rec-mic-sel"), $("set-mic-sel")].filter(Boolean);
+  if (!sels.length || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  const saved = getPreferredMicId();
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+    const html = `<option value="">${esc(_tr("rec.micDefault"))}</option>` +
+      devs.map((d, idx) => `<option value="${esc(d.deviceId)}">${esc(d.label || `${_tr("rec.micLabel")} ${idx + 1}`)}</option>`).join("");
+    const hasSaved = saved && devs.some((d) => d.deviceId === saved);
+    sels.forEach((sel) => {
+      sel.innerHTML = html;
+      sel.value = hasSaved ? saved : "";
+    });
+  } catch {}
+}
+
+function teardownMicPipeline() {
+  if (recState.meterRaf) { cancelAnimationFrame(recState.meterRaf); recState.meterRaf = 0; }
+  if (recState.timerId) { clearInterval(recState.timerId); recState.timerId = null; }
+  try { if (recState.procNode) recState.procNode.disconnect(); } catch {}
+  try { if (recState.analyser) recState.analyser.disconnect(); } catch {}
+  try { if (recState.srcNode) recState.srcNode.disconnect(); } catch {}
+  try { if (recState.gainNode) recState.gainNode.disconnect(); } catch {}
+  if (recState.ctx) { try { recState.ctx.close(); } catch {} }
+  if (recState.stream) { recState.stream.getTracks().forEach((t) => t.stop()); }
+  recState.procNode = recState.analyser = recState.srcNode = recState.gainNode = recState.ctx = recState.stream = null;
+  ["rec-meter-fill", "set-meter-fill"].forEach((id) => { const el = $(id); if (el) el.style.width = "0%"; });
+  ["rec-clip-badge", "set-clip-badge"].forEach((id) => { const el = $(id); if (el) el.hidden = true; });
+  ["rec-hz-badge", "set-hz-badge"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = "-- Hz";
+    el.classList.remove("low");
+  });
+}
+
+async function startMicPipeline(capturePcm) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error(_tr("rec.errUnsupported"));
+  }
+  teardownMicPipeline();
+  const deviceId = getPreferredMicId() || ($("rec-mic-sel") && $("rec-mic-sel").value) || "";
+  const audioConstraints = {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+    channelCount: 1,
+    ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+  };
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let ctx;
+  try { ctx = new AudioCtx({ sampleRate: REC_TARGET_SR }); } catch { ctx = new AudioCtx(); }
+  if (ctx.state === "suspended") await ctx.resume();
+
+  const srcNode = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  srcNode.connect(analyser);
+
+  recState.stream = stream;
+  recState.ctx = ctx;
+  recState.srcNode = srcNode;
+  recState.analyser = analyser;
+  recState.srcSampleRate = ctx.sampleRate || REC_TARGET_SR;
+  const track = stream.getAudioTracks()[0];
+  const trackSr = track && typeof track.getSettings === "function" ? Number(track.getSettings().sampleRate) || 0 : 0;
+  const actualSr = trackSr || recState.srcSampleRate;
+  ["rec-hz-badge", "set-hz-badge"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = `${actualSr} Hz`;
+    el.classList.toggle("low", actualSr < 32000);
+  });
+
+  if (capturePcm) {
+    recState.chunks = [];
+    recState.totalSamples = 0;
+    const procNode = ctx.createScriptProcessor(4096, 1, 1);
+    const gainNode = ctx.createGain();
+    gainNode.gain.value = 0; // silent sink so mic never feeds back to speakers
+    procNode.onaudioprocess = (ev) => {
+      if (!recState.recording) return;
+      const input = ev.inputBuffer.getChannelData(0);
+      const copy = new Float32Array(input.length);
+      copy.set(input);
+      recState.chunks.push(copy);
+      recState.totalSamples += copy.length;
+    };
+    srcNode.connect(procNode);
+    procNode.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    recState.procNode = procNode;
+    recState.gainNode = gainNode;
+  }
+
+  // Refresh device labels once permission is granted
+  refreshRecDevices();
+
+  const timeBuf = new Float32Array(analyser.fftSize);
+  const drawMeter = () => {
+    if (!recState.analyser) return;
+    recState.analyser.getFloatTimeDomainData(timeBuf);
+    let peak = 0, sumSq = 0;
+    for (let i = 0; i < timeBuf.length; i++) {
+      const a = Math.abs(timeBuf[i]);
+      if (a > peak) peak = a;
+      sumSq += a * a;
+    }
+    const rms = Math.sqrt(sumSq / timeBuf.length);
+    const pct = Math.min(100, Math.round(Math.pow(Math.min(1, rms * 3.2), 0.72) * 100));
+    $("rec-meter-fill").style.width = `${pct}%`;
+    const setFill = $("set-meter-fill");
+    if (setFill) setFill.style.width = `${pct}%`;
+    if (peak >= 0.97) recState.clipUntil = Date.now() + 1400;
+    const isClip = Date.now() < recState.clipUntil;
+    $("rec-clip-badge").hidden = !isClip;
+    const setClip = $("set-clip-badge");
+    if (setClip) setClip.hidden = !isClip;
+    recState.meterRaf = requestAnimationFrame(drawMeter);
+  };
+  recState.meterRaf = requestAnimationFrame(drawMeter);
+}
+
+async function toggleRecording() {
+  if (recState.recording) {
+    recState.recording = false;
+    const chunks = recState.chunks;
+    const totalSamples = recState.totalSamples;
+    const srcSr = recState.srcSampleRate;
+    teardownMicPipeline();
+    $("rec-timer").textContent = "00:00";
+    renderRecTransport();
+
+    const duration = totalSamples / Math.max(1, srcSr);
+    if (duration < 1.0) {
+      showToast(_tr("rec.errTooShort"), "err");
+      return;
+    }
+    const merged = new Float32Array(totalSamples);
+    let offset = 0;
+    for (const c of chunks) { merged.set(c, offset); offset += c.length; }
+    const resampled = resampleLinear(merged, srcSr, REC_TARGET_SR);
+    const blob = encodeMonoWav16(resampled, REC_TARGET_SR);
+    const url = URL.createObjectURL(blob);
+    recState.takes[recState.seg].push({
+      id: recState.nextTakeSeq++,
+      blob,
+      url,
+      duration: resampled.length / REC_TARGET_SR,
+      enhanced: {},
+      activeVersion: "raw",
+      enhancing: false,
+    });
+    renderRecModal();
+    return;
+  }
+
+  stopRecPreview();
+  if (recState.testing) {
+    recState.testing = false;
+    teardownMicPipeline();
+  }
+  try {
+    recState.recording = true;
+    await startMicPipeline(true);
+    recState.startedAt = Date.now();
+    $("rec-timer").textContent = "00:00";
+    recState.timerId = setInterval(() => {
+      $("rec-timer").textContent = fmtMMSS((Date.now() - recState.startedAt) / 1000);
+    }, 250);
+    renderRecTransport();
+  } catch (err) {
+    recState.recording = false;
+    teardownMicPipeline();
+    renderRecTransport();
+    showToast(_tr("rec.errPermission", { msg: err && err.message ? err.message : String(err) }), "err");
+  }
+}
+
+async function toggleMicTest() {
+  if (recState.recording) return;
+  if (recState.testing) {
+    recState.testing = false;
+    teardownMicPipeline();
+    renderRecTransport();
+    return;
+  }
+  try {
+    recState.testing = true;
+    await startMicPipeline(false);
+    renderRecTransport();
+  } catch (err) {
+    recState.testing = false;
+    teardownMicPipeline();
+    renderRecTransport();
+    showToast(_tr("rec.errPermission", { msg: err && err.message ? err.message : String(err) }), "err");
+  }
+}
+
+function renderRecTransport() {
+  const btn = $("btn-rec-toggle");
+  btn.classList.toggle("idle", !recState.recording);
+  $("rec-toggle-lbl").textContent = _tr(recState.recording ? "rec.stop" : "rec.start");
+  const testBtn = $("btn-rec-test");
+  testBtn.disabled = recState.recording;
+  testBtn.textContent = _tr(recState.testing ? "rec.stopTest" : "rec.testMic");
+  $("rec-mic-sel").disabled = recState.recording;
+}
+
+function renderRecTakes() {
+  const list = recState.takes[recState.seg];
+  const box = $("rec-takes");
+  if (!list.length) {
+    box.innerHTML = `<div class="muted" style="font-size:11.5px;padding:4px 2px">${esc(_tr("rec.takesEmpty"))}</div>`;
+    return;
+  }
+  box.innerHTML = list.map((t, idx) => {
+    const playing = recState.playingTakeId === t.id;
+    const enh = t.enhanced || {};
+    const activeVer = t.activeVersion || "raw";
+    const hasEnh = Boolean(enh.studio_eq || enh.resemble);
+    const verPills = hasEnh
+      ? `<span class="rec-ver-group">
+          <button type="button" class="rec-ver-pill${activeVer === "raw" ? " active" : ""}" data-rec-ver="raw" data-take-id="${t.id}">${esc(_tr("rec.verRaw"))}</button>
+          ${enh.studio_eq ? `<button type="button" class="rec-ver-pill${activeVer === "studio_eq" ? " active" : ""}" data-rec-ver="studio_eq" data-take-id="${t.id}">${esc(_tr("rec.verEq"))}</button>` : ""}
+          ${enh.resemble ? `<button type="button" class="rec-ver-pill${activeVer === "resemble" ? " active" : ""}" data-rec-ver="resemble" data-take-id="${t.id}">${esc(_tr("rec.verAi"))}</button>` : ""}
+        </span>`
+      : "";
+    return `<div class="rec-take-row">
+      <div class="rec-take-info">
+        <strong>${esc(_tr("rec.takeLabel", { n: idx + 1 }))}</strong>
+        <span class="rec-take-dur">${fmtMMSS(t.duration)}</span>
+        ${verPills}
+      </div>
+      <div class="rec-take-acts">
+        <button type="button" class="btn sm" data-rec-play="${t.id}" ${t.enhancing ? "disabled" : ""}>${esc(_tr(playing ? "rec.pause" : "rec.play"))}</button>
+        <button type="button" class="btn sm" data-rec-enh="${t.id}" ${t.enhancing || recState.recording ? "disabled" : ""}>${esc(_tr(t.enhancing ? "rec.enhancing" : "rec.enhBtn"))}</button>
+        <button type="button" class="btn sm danger" data-rec-del="${t.id}" ${t.enhancing ? "disabled" : ""}>${esc(_tr("btn.delete"))}</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderRecModal() {
+  const n = REC_SCRIPTS[recState.seg];
+  $("rec-tabs").innerHTML = REC_SCRIPTS.map((sNum, i) => {
+    const segTakes = recState.takes[i];
+    const segDur = segTakes.reduce((a, t) => a + t.duration, 0);
+    const meta = segTakes.length ? `✓ ${segTakes.length > 1 ? `${segTakes.length} · ` : ""}${fmtMMSS(segDur)}` : "00:00";
+    return `<button type="button" class="rec-tab${i === recState.seg ? " active" : ""}${segTakes.length ? " done" : ""}" data-rec-seg="${i}" role="tab">
+      <span class="rec-tab-name">${esc(_tr(`rec.s${sNum}Title`))}</span>
+      <span class="rec-tab-meta">${esc(meta)}</span>
+    </button>`;
+  }).join("");
+
+  $("rec-focus").textContent = _tr("rec.focusPrefix") + _tr(`rec.s${n}Focus`);
+  $("rec-script-text").textContent = _tr(`rec.s${n}Text`);
+  renderRecTransport();
+  renderRecTakes();
+
+  const allTakes = recState.takes.flat();
+  const totalSec = allTakes.reduce((a, t) => a + t.duration, 0);
+  $("rec-total-info").textContent = _tr("rec.totalProgress", { dur: fmtMMSS(totalSec), n: allTakes.length });
+  $("rec-goal-hint").textContent = _tr(totalSec >= 300 ? "rec.goalGreat" : totalSec >= 180 ? "rec.goalOk" : "rec.goalShort");
+  const goalPct = Math.min(100, Math.round((totalSec / 300) * 100));
+  const goalFill = $("rec-goal-fill");
+  goalFill.style.width = `${goalPct}%`;
+  goalFill.classList.toggle("ok", totalSec >= 180);
+  const segTakes = recState.takes[recState.seg];
+  const anyEnhancing = recState.enhancingAll || allTakes.some((t) => t.enhancing);
+  const enhAllBtn = $("btn-rec-enh-all");
+  if (enhAllBtn) {
+    enhAllBtn.disabled = !segTakes.length || recState.recording || anyEnhancing;
+    enhAllBtn.textContent = _tr(anyEnhancing ? "rec.enhancing" : "rec.enhAllBtn");
+  }
+  const enhSel = $("rec-enh-mode");
+  if (enhSel) {
+    enhSel.value = recState.enhanceMode;
+    enhSel.disabled = anyEnhancing;
+  }
+  $("btn-rec-clear").disabled = allTakes.length === 0 || recState.recording || anyEnhancing;
+  const applyBtn = $("btn-rec-apply");
+  applyBtn.disabled = allTakes.length === 0 || recState.recording || anyEnhancing;
+  applyBtn.textContent = _tr("rec.applyBtn", { n: allTakes.length });
+}
+
+function openRecModal() {
+  if (!$("modal-settings").hidden) closeSettingsModal();
+  $("modal-record").hidden = false;
+  refreshRecDevices();
+  refreshEnhanceStatus();
+  renderRecModal();
+}
+
+function closeRecModal() {
+  if (recState.recording) {
+    recState.recording = false;
+  }
+  recState.testing = false;
+  stopRecPreview();
+  teardownMicPipeline();
+  $("rec-timer").textContent = "00:00";
+  $("modal-record").hidden = true;
+}
+
+$("btn-open-rec").addEventListener("click", openRecModal);
+$("btn-rec-close").addEventListener("click", closeRecModal);
+$("modal-record").addEventListener("click", (e) => { if (e.target === $("modal-record") && !recState.recording) closeRecModal(); });
+$("btn-rec-toggle").addEventListener("click", toggleRecording);
+$("btn-rec-test").addEventListener("click", toggleMicTest);
+$("rec-mic-sel").addEventListener("change", () => {
+  setPreferredMicId($("rec-mic-sel").value);
+  if (recState.testing) toggleMicTest().then(toggleMicTest);
+});
+
+/* Settings Modal */
+function fmtBytes(n) {
+  const bytes = Number(n) || 0;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+async function refreshStorageInfo() {
+  try {
+    const info = await api("/api/studio/rvc/settings/storage");
+    $("set-data-dir").textContent = info.data_dir || "--";
+    $("set-data-dir").title = info.data_dir || "";
+    $("set-models-dir").textContent = info.models_dir || "--";
+    $("set-models-dir").title = info.models_dir || "";
+    $("set-cache-size").textContent = fmtBytes(info.cache_bytes || 0);
+  } catch {}
+}
+
+function syncSettingsMicTestBtn() {
+  const btn = $("btn-set-mic-test");
+  if (btn) btn.textContent = _tr(settingsMicTesting ? "rec.stopTest" : "rec.testMic");
+}
+
+async function toggleSettingsMicTest() {
+  if (settingsMicTesting) {
+    settingsMicTesting = false;
+    teardownMicPipeline();
+    syncSettingsMicTestBtn();
+    return;
+  }
+  try {
+    settingsMicTesting = true;
+    await startMicPipeline(false);
+    syncSettingsMicTestBtn();
+  } catch (err) {
+    settingsMicTesting = false;
+    teardownMicPipeline();
+    syncSettingsMicTestBtn();
+    showToast(_tr("rec.errPermission", { msg: err && err.message ? err.message : String(err) }), "err");
+  }
+}
+
+function openSettingsModal() {
+  $("modal-settings").hidden = false;
+  syncSettingsMicTestBtn();
+  refreshRecDevices();
+  refreshStorageInfo();
+}
+
+function closeSettingsModal() {
+  if (settingsMicTesting) {
+    settingsMicTesting = false;
+    teardownMicPipeline();
+    syncSettingsMicTestBtn();
+  }
+  $("modal-settings").hidden = true;
+}
+
+$("btn-settings-open").addEventListener("click", openSettingsModal);
+$("btn-settings-close").addEventListener("click", closeSettingsModal);
+$("modal-settings").addEventListener("click", (e) => { if (e.target === $("modal-settings")) closeSettingsModal(); });
+$("btn-set-mic-refresh").addEventListener("click", refreshRecDevices);
+$("btn-set-mic-test").addEventListener("click", toggleSettingsMicTest);
+$("set-mic-sel").addEventListener("change", () => {
+  setPreferredMicId($("set-mic-sel").value);
+  if (settingsMicTesting) toggleSettingsMicTest().then(toggleSettingsMicTest);
+});
+
+document.querySelectorAll("[data-open-dir]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    try {
+      await api("/api/studio/rvc/settings/open-dir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: btn.dataset.openDir }),
+      });
+      showToast(_tr("settings.dirOpened"), "ok");
+    } catch (err) {
+      showToast(err.message || String(err), "err");
+    }
+  });
+});
+
+$("btn-set-clean-cache").addEventListener("click", async () => {
+  try {
+    const res = await api("/api/studio/rvc/settings/clean-cache", { method: "POST" });
+    $("set-cache-size").textContent = fmtBytes(res.cache_bytes || 0);
+    if ((res.freed_bytes || 0) > 0) showToast(_tr("settings.cacheCleaned", { size: fmtBytes(res.freed_bytes) }), "ok");
+    else showToast(_tr("settings.cacheEmpty"));
+  } catch (err) {
+    showToast(err.message || String(err), "err");
+  }
+});
+
+$("btn-set-reset-prefs").addEventListener("click", async () => {
+  if (!(await askConfirm({
+    title: _tr("settings.resetPrefs"),
+    message: _tr("settings.resetPrefsConfirm"),
+    okText: _tr("settings.resetPrefsBtn"),
+  }))) return;
+  try {
+    localStorage.removeItem(STORE_KEY);
+    localStorage.removeItem("yoyo_player_vol");
+    localStorage.removeItem(MIC_STORE_KEY);
+    Object.keys(localStorage).forEach((k) => { if (k.startsWith("yoyo_lrc_cal_")) localStorage.removeItem(k); });
+  } catch {}
+  location.reload();
+});
+
+$("rec-tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-rec-seg]");
+  if (!btn || recState.recording) return;
+  stopRecPreview();
+  recState.seg = Number(btn.dataset.recSeg);
+  renderRecModal();
+});
+
+$("rec-enh-mode").addEventListener("change", () => {
+  recState.enhanceMode = $("rec-enh-mode").value || "studio_eq";
+});
+
+$("btn-rec-enh-all").addEventListener("click", async () => {
+  const list = recState.takes[recState.seg];
+  if (!list.length || recState.recording || recState.enhancingAll) return;
+  recState.enhancingAll = true;
+  renderRecModal();
+  const mode = recState.enhanceMode;
+  let okCount = 0;
+  for (const t of list) {
+    if (await enhanceSingleTake(t, mode)) okCount++;
+  }
+  recState.enhancingAll = false;
+  renderRecModal();
+  if (okCount > 0) showToast(_tr("rec.enhDone", { n: okCount }), "ok");
+});
+
+$("rec-takes").addEventListener("click", async (e) => {
+  const verBtn = e.target.closest("[data-rec-ver]");
+  if (verBtn) {
+    const id = Number(verBtn.dataset.takeId);
+    const ver = verBtn.dataset.recVer;
+    const take = recState.takes[recState.seg].find((t) => t.id === id);
+    if (!take) return;
+    take.activeVersion = ver;
+    if (recState.playingTakeId === id) {
+      const media = getTakeActiveMedia(take);
+      recState.previewAudio.src = media.url;
+      recState.previewAudio.play().catch(() => { recState.playingTakeId = null; renderRecTakes(); });
+    }
+    renderRecTakes();
+    return;
+  }
+  const enhBtn = e.target.closest("[data-rec-enh]");
+  if (enhBtn) {
+    const id = Number(enhBtn.dataset.recEnh);
+    const take = recState.takes[recState.seg].find((t) => t.id === id);
+    if (!take || take.enhancing || recState.recording) return;
+    if (await enhanceSingleTake(take, recState.enhanceMode)) {
+      showToast(_tr("rec.enhDone", { n: 1 }), "ok");
+    }
+    return;
+  }
+  const playBtn = e.target.closest("[data-rec-play]");
+  if (playBtn) {
+    const id = Number(playBtn.dataset.recPlay);
+    if (recState.playingTakeId === id) {
+      stopRecPreview();
+      renderRecTakes();
+      return;
+    }
+    const take = recState.takes[recState.seg].find((t) => t.id === id);
+    if (!take) return;
+    stopRecPreview();
+    recState.playingTakeId = id;
+    recState.previewAudio.src = getTakeActiveMedia(take).url;
+    recState.previewAudio.play().catch(() => { recState.playingTakeId = null; renderRecTakes(); });
+    renderRecTakes();
+    return;
+  }
+  const delBtn = e.target.closest("[data-rec-del]");
+  if (delBtn) {
+    const id = Number(delBtn.dataset.recDel);
+    const arr = recState.takes[recState.seg];
+    const idx = arr.findIndex((t) => t.id === id);
+    if (idx >= 0) {
+      if (recState.playingTakeId === id) stopRecPreview();
+      revokeTakeUrls(arr[idx]);
+      arr.splice(idx, 1);
+      renderRecModal();
+    }
+  }
+});
+
+$("btn-rec-clear").addEventListener("click", async () => {
+  const total = recState.takes.flat().length;
+  if (!total || recState.recording) return;
+  if (!(await askConfirm({ title: _tr("rec.clearAll"), message: _tr("rec.clearConfirm", { n: total }), okText: _tr("rec.clearAll") }))) return;
+  stopRecPreview();
+  for (const arr of recState.takes) {
+    for (const t of arr) revokeTakeUrls(t);
+    arr.length = 0;
+  }
+  renderRecModal();
+});
+
+$("btn-rec-apply").addEventListener("click", () => {
+  if (recState.recording) return;
+  const added = [];
+  recState.takes.forEach((arr, segIdx) => {
+    arr.forEach((t, takeIdx) => {
+      const media = getTakeActiveMedia(t);
+      const suffix = media.version === "studio_eq" ? "_eq" : media.version === "resemble" ? "_ai" : "";
+      const fname = `rec_s${segIdx + 1}_take${takeIdx + 1}${suffix}.wav`;
+      added.push(new File([media.blob], fname, { type: "audio/wav" }));
+    });
+  });
+  if (!added.length) return;
+  trainFiles = trainFiles.concat(added);
+  renderTrainChips();
+  $("train-skip-vocal-sep").checked = true;
+  $("train-no-karaoke").checked = true;
+  savePrefs();
+  // Clean up modal takes after transferring to trainFiles
+  stopRecPreview();
+  for (const arr of recState.takes) {
+    for (const t of arr) revokeTakeUrls(t);
+    arr.length = 0;
+  }
+  closeRecModal();
+  showToast(_tr("rec.appliedToast", { n: added.length }), "ok");
+});
+
+/* Model Merge Modal */
+let mergeItems = [];
+let mergeBusy = false;
+
+function getMergeModel(id) { return models.find((m) => m.id === id) || null; }
+
+function openMergeModal() {
+  if (models.length < 2) {
+    showToast(_tr("merge.needTwo"), "err");
+    return;
+  }
+  const first = models[0];
+  const sameSr = models.find((m) => m.id !== first.id && (m.sr || 40000) === (first.sr || 40000)) || models[1];
+  mergeItems = [
+    { id: first.id, weight: 70 },
+    { id: sameSr.id, weight: 30 },
+  ];
+  $("merge-name").value = "";
+  renderMergeModal();
+  $("modal-merge").hidden = false;
+}
+
+function closeMergeModal() {
+  if (mergeBusy) return;
+  $("modal-merge").hidden = true;
+}
+
+function renderMergeModal() {
+  const total = mergeItems.reduce((s, x) => s + Math.max(1, Number(x.weight || 0)), 0) || 1;
+  const rowsEl = $("merge-rows");
+  rowsEl.innerHTML = mergeItems.map((it, idx) => {
+    const pct = Math.round((Math.max(1, Number(it.weight || 0)) / total) * 100);
+    const opts = models.map((m) => {
+      const sr = Math.round((m.sr || 40000) / 1000);
+      const base = m.base_model ? ` · ${m.base_model}` : "";
+      return `<option value="${esc(m.id)}"${m.id === it.id ? " selected" : ""}>${esc(m.name)} (${sr}k${esc(base)})</option>`;
+    }).join("");
+    const rmBtn = mergeItems.length > 2
+      ? `<button type="button" class="btn sm danger merge-rm" data-merge-rm="${idx}" title="${esc(_tr("btn.delete"))}">×</button>`
+      : "";
+    return `<div class="merge-row">
+      <div class="merge-row-top">
+        <span class="merge-idx">${String.fromCharCode(65 + idx)}</span>
+        <select class="merge-sel" data-merge-sel="${idx}">${opts}</select>
+        <span class="merge-pct" data-merge-pct="${idx}">${pct}%</span>
+        ${rmBtn}
+      </div>
+      <input type="range" class="merge-range" data-merge-rng="${idx}" min="${mergeItems.length === 2 ? 5 : 5}" max="${mergeItems.length === 2 ? 95 : 100}" step="5" value="${Math.round(it.weight)}">
+    </div>`;
+  }).join("");
+
+  $("btn-merge-add").hidden = mergeItems.length >= 3;
+  updateMergeValidation();
+}
+
+function updateMergeValidation() {
+  const alertEl = $("merge-alert");
+  const submitBtn = $("btn-merge-submit");
+  const picked = mergeItems.map((x) => getMergeModel(x.id)).filter(Boolean);
+  const ids = new Set(mergeItems.map((x) => x.id));
+  let errMsg = "";
+  let warnMsg = "";
+
+  if (picked.length < 2) {
+    errMsg = _tr("merge.needTwo");
+  } else if (ids.size !== mergeItems.length) {
+    errMsg = _tr("merge.errDuplicate");
+  } else {
+    const srs = new Set(picked.map((m) => Number(m.sr || 40000)));
+    const vers = new Set(picked.map((m) => String(m.version || "v2")));
+    if (srs.size > 1) errMsg = _tr("merge.errSrMismatch");
+    else if (vers.size > 1) errMsg = _tr("merge.errArchMismatch");
+    else {
+      const bases = new Set(picked.map((m) => String(m.base_model || "").trim()).filter(Boolean));
+      if (bases.size > 1) warnMsg = _tr("merge.warnBaseDiff");
+    }
+  }
+
+  alertEl.className = "merge-alert" + (errMsg ? " err" : (warnMsg ? " warn" : ""));
+  alertEl.textContent = errMsg || warnMsg || _tr("merge.noIndexTip");
+  submitBtn.disabled = Boolean(errMsg) || mergeBusy;
+  submitBtn.textContent = mergeBusy ? _tr("merge.merging") : _tr("merge.submit");
+}
+
+$("merge-rows").addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-merge-sel]");
+  if (!sel) return;
+  const idx = Number(sel.dataset.mergeSel);
+  if (mergeItems[idx]) {
+    mergeItems[idx].id = sel.value;
+    updateMergeValidation();
+  }
+});
+
+$("merge-rows").addEventListener("input", (e) => {
+  const rng = e.target.closest("[data-merge-rng]");
+  if (!rng) return;
+  const idx = Number(rng.dataset.mergeRng);
+  const val = Number(rng.value);
+  if (!mergeItems[idx]) return;
+  mergeItems[idx].weight = val;
+  if (mergeItems.length === 2) {
+    const other = idx === 0 ? 1 : 0;
+    mergeItems[other].weight = Math.max(5, 100 - val);
+    const otherRng = $("merge-rows").querySelector(`[data-merge-rng="${other}"]`);
+    if (otherRng) otherRng.value = mergeItems[other].weight;
+  }
+  const total = mergeItems.reduce((s, x) => s + Math.max(1, Number(x.weight || 0)), 0) || 1;
+  mergeItems.forEach((it, i) => {
+    const el = $("merge-rows").querySelector(`[data-merge-pct="${i}"]`);
+    if (el) el.textContent = `${Math.round((Math.max(1, Number(it.weight || 0)) / total) * 100)}%`;
+  });
+});
+
+$("merge-rows").addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-merge-rm]");
+  if (!rm || mergeItems.length <= 2) return;
+  mergeItems.splice(Number(rm.dataset.mergeRm), 1);
+  if (mergeItems.length === 2) {
+    const sum = (mergeItems[0].weight + mergeItems[1].weight) || 100;
+    mergeItems[0].weight = Math.max(5, Math.min(95, Math.round((mergeItems[0].weight / sum) * 20) * 5));
+    mergeItems[1].weight = 100 - mergeItems[0].weight;
+  }
+  renderMergeModal();
+});
+
+$("btn-merge-add").addEventListener("click", () => {
+  if (mergeItems.length >= 3) return;
+  const used = new Set(mergeItems.map((x) => x.id));
+  const refSr = (getMergeModel(mergeItems[0].id) || {}).sr || 40000;
+  const cand = models.find((m) => !used.has(m.id) && (m.sr || 40000) === refSr)
+    || models.find((m) => !used.has(m.id))
+    || models[0];
+  mergeItems = [
+    { id: mergeItems[0].id, weight: 60 },
+    { id: mergeItems[1].id, weight: 30 },
+    { id: cand.id, weight: 10 },
+  ];
+  renderMergeModal();
+});
+
+$("btn-open-merge").addEventListener("click", openMergeModal);
+$("btn-merge-close").addEventListener("click", closeMergeModal);
+$("btn-merge-cancel").addEventListener("click", closeMergeModal);
+$("modal-merge").addEventListener("click", (e) => { if (e.target === $("modal-merge") && !mergeBusy) closeMergeModal(); });
+
+$("btn-merge-submit").addEventListener("click", async () => {
+  if (mergeBusy) return;
+  mergeBusy = true;
+  updateMergeValidation();
+  try {
+    const res = await fetch("/api/studio/rvc/models/merge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: $("merge-name").value.trim(),
+        models: mergeItems.map((x) => ({ id: x.id, weight: Number(x.weight) })),
+      }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || _tr("merge.fail"));
+    mergeBusy = false;
+    closeMergeModal();
+    await refreshLists();
+    if (d.model && d.model.id) {
+      savedModelId = d.model.id;
+      renderModels();
+      savePrefs();
+    }
+    showToast(_tr("merge.done", { name: (d.model && d.model.name) || "" }), "ok");
+  } catch (err) {
+    mergeBusy = false;
+    updateMergeValidation();
+    showToast(err.message || _tr("merge.fail"), "err");
+  }
+});
+
+if (window.StudioI18n) {
+  window.StudioI18n.init().then((loc) => {
+    const sel = $("ui-lang-select");
+    if (sel) {
+      sel.value = loc;
+      const rerenderLocale = () => { $("lib-heading").textContent = _tr(activeTab === "train" ? "lib.modelsHeading" : "lib.coversHeading"); syncPrimaryBtnState(); syncOptionalModelBadges(); setPresetUI(activePreset); updateLibCount(); renderModels(); renderCovers(); renderDetailDrawer(); syncPlayerUI(false, false); renderJobTimer(); renderRecModal(); if (!$("modal-merge").hidden) renderMergeModal(); syncSettingsMicTestBtn(); refreshRecDevices(); pollStatus(); };
+      rerenderLocale();
+      sel.addEventListener("change", () => window.StudioI18n.setLocale(sel.value).then(rerenderLocale));
+    }
+  }).catch(() => {});
+}
+
+loadPrefs();
+drawWaveform(0);
+refreshLists();
+pollStatus();
+setInterval(pollStatus, 1500);
+setInterval(renderJobTimer, 1000);
+</script>
+</body>
+</html>

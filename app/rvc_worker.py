@@ -317,53 +317,74 @@ def cmd_download_models(args: argparse.Namespace) -> int:
     manifest_path = rvc_dir / "checksums.json"
     manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
 
+    only_optional = bool(getattr(args, "only_optional", False))
     base_name = getattr(args, "base", "klm43_x3") or "klm43_x3"
     sr_arg = getattr(args, "sample_rate", "all") or "all"
-    sr_tags = list(PRETRAINED_BASES[base_name].keys()) if sr_arg == "all" else [sr_arg]
-    base_files: list[tuple[str, str, str, str]] = []
-    for tag in sr_tags:
-        pair = PRETRAINED_BASES[base_name].get(tag)
-        if not pair:
-            raise ValueError(f"Base model '{base_name}' does not provide sample rate '{tag}'")
-        base_files.extend(pair)
+    skip_pretrained = bool(getattr(args, "skip_pretrained", False)) or base_name == "none"
 
-    total_steps = len(RVC_FILES) + len(base_files) + 1 + (0 if args.skip_separator else len(SEPARATOR_MODELS))
+    base_files: list[tuple[str, str, str, str]] = []
+    if not skip_pretrained:
+        sr_tags = list(PRETRAINED_BASES[base_name].keys()) if sr_arg == "all" else [sr_arg]
+        for tag in sr_tags:
+            pair = PRETRAINED_BASES[base_name].get(tag)
+            if not pair:
+                raise ValueError(f"Base model '{base_name}' does not provide sample rate '{tag}'")
+            base_files.extend(pair)
+
+    sep_targets: list[tuple[str, str]] = []
+    if not only_optional and not args.skip_separator:
+        sep_targets.extend(SEPARATOR_MODELS.items())
+    extra_karaoke = getattr(args, "karaoke_model", "") or ""
+    if extra_karaoke in KARAOKE_MODELS:
+        pair = (f"karaoke:{extra_karaoke}", KARAOKE_MODELS[extra_karaoke])
+        if pair[1] not in [f for _, f in sep_targets]:
+            sep_targets.append(pair)
+    extra_dereverb = getattr(args, "dereverb_model", "") or ""
+    if extra_dereverb in DEREVERB_MODELS:
+        pair = (f"dereverb:{extra_dereverb}", DEREVERB_MODELS[extra_dereverb])
+        if pair[1] not in [f for _, f in sep_targets]:
+            sep_targets.append(pair)
+
+    core_steps = 0 if only_optional else (len(RVC_FILES) + 1)
+    total_steps = max(1, core_steps + len(base_files) + len(sep_targets))
     done = 0
 
-    for repo_id, remote_name, rel_local in RVC_FILES:
-        emit("progress", stage="download", progress=done / total_steps, message=f"Downloading {rel_local}")
-        _download_checked_file(rvc_dir, manifest, repo_id, remote_name, rel_local)
-        done += 1
+    if not only_optional:
+        for repo_id, remote_name, rel_local in RVC_FILES:
+            emit("progress", stage="download", progress=done / total_steps, message=f"Downloading {rel_local}")
+            _download_checked_file(rvc_dir, manifest, repo_id, remote_name, rel_local)
+            done += 1
 
     for repo_id, remote_name, rel_local, auth_sha256 in base_files:
         emit("progress", stage="download", progress=done / total_steps, message=f"Downloading {rel_local}")
         _download_checked_file(rvc_dir, manifest, repo_id, remote_name, rel_local, auth_sha256=auth_sha256)
         done += 1
 
-    cv_dir = rvc_dir / "content-vec-best"
-    cv_dir.mkdir(parents=True, exist_ok=True)
-    for cv_file in ("config.json", "pytorch_model.bin"):
-        cv_dest = cv_dir / cv_file
-        if not cv_dest.exists():
-            emit("progress", stage="download", progress=done / total_steps, message=f"Downloading ContentVec-best/{cv_file}")
-            cached = _with_hf_fallback(
-                lambda ep, f=cv_file: hf_hub_download(repo_id=CONTENTVEC_REPO, filename=f, endpoint=ep)
-            )
-            tmp = cv_dest.with_name(cv_dest.name + ".part")
-            shutil.copy2(cached, tmp)
-            os.replace(tmp, cv_dest)
-        rel_key = f"content-vec-best/{cv_file}"
-        digest = sha256_file(cv_dest)
-        expected = manifest.get(rel_key)
-        if expected and expected != digest:
-            raise RuntimeError(f"SHA-256 mismatch for {cv_dest}: expected {expected}, got {digest}")
-        manifest[rel_key] = digest
-    done += 1
+    if not only_optional:
+        cv_dir = rvc_dir / "content-vec-best"
+        cv_dir.mkdir(parents=True, exist_ok=True)
+        for cv_file in ("config.json", "pytorch_model.bin"):
+            cv_dest = cv_dir / cv_file
+            if not cv_dest.exists():
+                emit("progress", stage="download", progress=done / total_steps, message=f"Downloading ContentVec-best/{cv_file}")
+                cached = _with_hf_fallback(
+                    lambda ep, f=cv_file: hf_hub_download(repo_id=CONTENTVEC_REPO, filename=f, endpoint=ep)
+                )
+                tmp = cv_dest.with_name(cv_dest.name + ".part")
+                shutil.copy2(cached, tmp)
+                os.replace(tmp, cv_dest)
+            rel_key = f"content-vec-best/{cv_file}"
+            digest = sha256_file(cv_dest)
+            expected = manifest.get(rel_key)
+            if expected and expected != digest:
+                raise RuntimeError(f"SHA-256 mismatch for {cv_dest}: expected {expected}, got {digest}")
+            manifest[rel_key] = digest
+        done += 1
 
-    if not args.skip_separator:
+    if sep_targets:
         from audio_separator.separator import Separator
 
-        for key, model_file in SEPARATOR_MODELS.items():
+        for key, model_file in sep_targets:
             emit("progress", stage="download", progress=done / total_steps, message=f"Ensuring separator model {key}")
             sep = Separator(model_file_dir=str(sep_dir), output_dir=str(sep_dir))
             sep.load_model(model_filename=model_file)
@@ -377,6 +398,28 @@ def cmd_download_models(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_selftest(args: argparse.Namespace) -> int:
+    cuda_ok = bool(torch.cuda.is_available())
+    gpu_name = torch.cuda.get_device_name(0) if cuda_ok else ""
+    vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2) if cuda_ok else 0.0
+    if cuda_ok:
+        # Allocate a tiny tensor to verify CUDA kernels actually execute.
+        x = torch.zeros(16, device="cuda")
+        _ = float((x + 1.0).sum().item())
+        del x
+        torch.cuda.empty_cache()
+    emit(
+        "done",
+        stage="selftest",
+        python=sys.executable,
+        torch=torch.__version__,
+        cuda_available=cuda_ok,
+        gpu_name=gpu_name,
+        vram_gb=vram_gb,
+    )
+    return 0 if cuda_ok else 2
+
+
 def _pick_stem(output_files: list[str], preferred_keywords: tuple[str, ...]) -> Path:
     for kw in preferred_keywords:
         for f in output_files:
@@ -385,19 +428,127 @@ def _pick_stem(output_files: list[str], preferred_keywords: tuple[str, ...]) -> 
     return Path(output_files[0])
 
 
+def _file_sha256_prefix(path: Path, length: int = 16) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()[:length]
+
+
+def _valid_cached_wav(path: Path) -> bool:
+    try:
+        return path.is_file() and path.stat().st_size > 1024
+    except OSError:
+        return False
+
+
+def _touch_cache_dir(cache_dir: Path) -> None:
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        marker = cache_dir / ".last_used"
+        marker.write_text(str(time.time()), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _atomic_cache_copy(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.tmp.{os.getpid()}")
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _load_cached_f0(cache_dir: Optional[Path], src_tag: str) -> Optional[dict[str, float]]:
+    if cache_dir is None:
+        return None
+    p = cache_dir / f"f0_{src_tag}.json"
+    if not p.is_file():
+        return None
+    try:
+        data = json.loads(p.read_text("utf-8"))
+        p05 = float(data.get("f0_p05_hz") or 0.0)
+        p50 = float(data.get("f0_p50_hz") or 0.0)
+        p95 = float(data.get("f0_p95_hz") or 0.0)
+        if p50 > 40.0 and p05 >= 0.0 and p95 >= p50:
+            _touch_cache_dir(cache_dir)
+            return {"f0_p05_hz": p05, "f0_p50_hz": p50, "f0_p95_hz": p95}
+    except Exception:
+        return None
+    return None
+
+
+def _save_cached_f0(cache_dir: Optional[Path], src_tag: str, stats: dict[str, float]) -> None:
+    if cache_dir is None or float(stats.get("f0_p50_hz") or 0.0) <= 40.0:
+        return
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        dst = cache_dir / f"f0_{src_tag}.json"
+        tmp = dst.with_name(f".{dst.name}.tmp.{os.getpid()}")
+        tmp.write_text(json.dumps(stats, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, dst)
+        _touch_cache_dir(cache_dir)
+    except OSError:
+        pass
+
+
 def run_separation_pipeline(
     input_path: Path,
     out_dir: Path,
     sep_model_dir: Path,
     remove_backing: bool = True,
     remove_reverb: bool = True,
+    skip_vocal_sep: bool = False,
     karaoke_model: str = "gabox",
     dereverb_model: str = "less_aggressive",
     progress_range: tuple[float, float] = (0.0, 1.0),
     eta_tail_ratio: float = 0.0,
     msg_prefix: str = "",
     batch_state: Optional[dict[str, Any]] = None,
+    use_autocast: bool = False,
+    cache_dir: Optional[Path] = None,
 ) -> dict[str, Path]:
+    c_s1_voc = (cache_dir / "s1_vocals.wav") if cache_dir is not None else None
+    c_s1_inst = (cache_dir / "s1_instrumental.wav") if cache_dir is not None else None
+    c_s2_lead = (cache_dir / f"s2_lead_{karaoke_model}.wav") if cache_dir is not None else None
+    c_s2_back = (cache_dir / f"s2_backing_{karaoke_model}.wav") if cache_dir is not None else None
+    src_tag = f"karaoke_{karaoke_model}" if remove_backing else "no_karaoke"
+    c_s3_dry = (cache_dir / f"s3_dry_{src_tag}_{dereverb_model}.wav") if cache_dir is not None else None
+
+    hit_s1 = (not skip_vocal_sep) and c_s1_voc is not None and c_s1_inst is not None and _valid_cached_wav(c_s1_voc) and _valid_cached_wav(c_s1_inst)
+    hit_s2 = remove_backing and c_s2_lead is not None and c_s2_back is not None and (skip_vocal_sep or hit_s1) and _valid_cached_wav(c_s2_lead) and _valid_cached_wav(c_s2_back)
+    hit_s3 = remove_reverb and c_s3_dry is not None and (not remove_backing or hit_s2) and (skip_vocal_sep or hit_s1) and _valid_cached_wav(c_s3_dry)
+
+    need_s1 = (not skip_vocal_sep) and (not hit_s1)
+    need_s2 = remove_backing and (not hit_s2)
+    need_s3 = remove_reverb and (not hit_s3)
+    n_passes = int(need_s1) + int(need_s2) + int(need_s3)
+
+    if n_passes <= 0:
+        if not (hit_s1 or hit_s2 or hit_s3):
+            return {"vocals": input_path}
+        assert cache_dir is not None
+        _touch_cache_dir(cache_dir)
+        p1 = progress_range[1]
+        emit(
+            "progress",
+            stage="separate",
+            progress=round(p1, 4),
+            message=f"{msg_prefix}Reusing cached vocal separation",
+        )
+        final_voc = c_s3_dry if hit_s3 else (c_s2_lead if hit_s2 else c_s1_voc)
+        assert final_voc is not None
+        res: dict[str, Path] = {"vocals": final_voc}
+        if hit_s1 and c_s1_inst is not None:
+            res["instrumental"] = c_s1_inst
+        if hit_s2 and c_s2_back is not None:
+            res["backing"] = c_s2_back
+        return res
+
     from audio_separator.separator import Separator
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -407,7 +558,6 @@ def run_separation_pipeline(
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
     p0, p1 = progress_range
-    n_passes = 1 + int(remove_backing) + int(remove_reverb)
     state = batch_state if batch_state is not None else {"t0": time.monotonic(), "done": 0, "total": n_passes}
     passes_done_local = 0
     eta_scope = "total" if eta_tail_ratio > 0.0 else "stage"
@@ -417,47 +567,75 @@ def run_separation_pipeline(
 
     def _sep_eta() -> Optional[float]:
         done = int(state["done"])
-        if done <= 0:
-            return None
-        avg_pass = (time.monotonic() - float(state["t0"])) / done
         rem = max(0, int(state["total"]) - done) + eta_tail_ratio
+        if done <= 0:
+            try:
+                dur = float(sf.info(str(input_path)).duration or 0.0)
+            except Exception:
+                dur = 0.0
+            if dur <= 0.0:
+                return None
+            # Rough first-pass estimate so ETA shows before pass 1 finishes.
+            rate = (0.14 if use_autocast else 0.25) if torch.cuda.is_available() else 1.5
+            avg_pass = max(8.0, dur * rate)
+            return round(max(1.0, avg_pass * rem), 1)
+        avg_pass = (time.monotonic() - float(state["t0"])) / done
         return round(max(0.0, avg_pass * rem), 1)
 
     try:
-        emit(
-            "progress",
-            stage="separate",
-            progress=_p(0.05 / n_passes),
-            eta_sec=_sep_eta(),
-            eta_scope=eta_scope,
-            message=f"{msg_prefix}Running BS-Roformer vocal separation",
-        )
-        sep1 = Separator(
-            model_file_dir=str(sep_model_dir),
-            output_dir=str(tmp_dir),
-            output_format="WAV",
-        )
-        sep1.load_model(model_filename=SEPARATOR_MODELS["vocals"])
-        files1 = sep1.separate(str(input_path))
-        del sep1
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-        passes_done_local += 1
-        state["done"] = int(state["done"]) + 1
-
-        files1_abs = [str(tmp_dir / Path(f).name) if not Path(f).is_absolute() else f for f in files1]
-        vocals_raw = _pick_stem(files1_abs, ("(vocals)", "vocals"))
-        inst_raw = _pick_stem(files1_abs, ("(instrumental)", "instrumental", "no_vocals"))
-
-        # Rename to clean short filenames before next stage so old stem tags never confuse downstream matching
-        # and Windows MAX_PATH is never exceeded.
-        lead_path = tmp_dir / "s1_vocals.wav"
-        inst_path = tmp_dir / "s1_instrumental.wav"
-        os.replace(vocals_raw, lead_path)
-        os.replace(inst_raw, inst_path)
+        lead_path: Path = input_path
+        inst_path: Optional[Path] = None
         backing_path: Optional[Path] = None
 
-        if remove_backing:
+        if hit_s1:
+            assert c_s1_voc is not None and c_s1_inst is not None
+            lead_path = c_s1_voc
+            inst_path = c_s1_inst
+            emit("log", message=f"{msg_prefix}Reusing cached BS-Roformer vocal separation")
+        elif need_s1:
+            emit(
+                "progress",
+                stage="separate",
+                progress=_p(0.05 / n_passes),
+                eta_sec=_sep_eta(),
+                eta_scope=eta_scope,
+                message=f"{msg_prefix}Running BS-Roformer vocal separation",
+            )
+            sep1 = Separator(
+                model_file_dir=str(sep_model_dir),
+                output_dir=str(tmp_dir),
+                output_format="WAV",
+                use_autocast=use_autocast,
+            )
+            sep1.load_model(model_filename=SEPARATOR_MODELS["vocals"])
+            files1 = sep1.separate(str(input_path))
+            del sep1
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            passes_done_local += 1
+            state["done"] = int(state["done"]) + 1
+
+            files1_abs = [str(tmp_dir / Path(f).name) if not Path(f).is_absolute() else f for f in files1]
+            vocals_raw = _pick_stem(files1_abs, ("(vocals)", "vocals"))
+            inst_raw = _pick_stem(files1_abs, ("(instrumental)", "instrumental", "no_vocals"))
+
+            # Rename to clean short filenames before next stage so old stem tags never confuse downstream matching
+            # and Windows MAX_PATH is never exceeded.
+            lead_path = tmp_dir / "s1_vocals.wav"
+            inst_path = tmp_dir / "s1_instrumental.wav"
+            os.replace(vocals_raw, lead_path)
+            os.replace(inst_raw, inst_path)
+            if c_s1_voc is not None and c_s1_inst is not None and cache_dir is not None:
+                _atomic_cache_copy(lead_path, c_s1_voc)
+                _atomic_cache_copy(inst_path, c_s1_inst)
+                _touch_cache_dir(cache_dir)
+
+        if hit_s2:
+            assert c_s2_lead is not None and c_s2_back is not None
+            lead_path = c_s2_lead
+            backing_path = c_s2_back
+            emit("log", message=f"{msg_prefix}Reusing cached karaoke separation ({karaoke_model})")
+        elif need_s2:
             k_ckpt = KARAOKE_MODELS.get(karaoke_model, SEPARATOR_MODELS["karaoke"])
             emit(
                 "progress",
@@ -471,6 +649,7 @@ def run_separation_pipeline(
                 model_file_dir=str(sep_model_dir),
                 output_dir=str(tmp_dir),
                 output_format="WAV",
+                use_autocast=use_autocast,
             )
             sep2.load_model(model_filename=k_ckpt)
             files2 = sep2.separate(str(lead_path))
@@ -488,9 +667,17 @@ def run_separation_pipeline(
             backing_path = tmp_dir / "s2_backing.wav"
             os.replace(lead_raw, lead_path)
             os.replace(backing_raw, backing_path)
+            if c_s2_lead is not None and c_s2_back is not None and cache_dir is not None:
+                _atomic_cache_copy(lead_path, c_s2_lead)
+                _atomic_cache_copy(backing_path, c_s2_back)
+                _touch_cache_dir(cache_dir)
 
         final_vocals_src = lead_path
-        if remove_reverb:
+        if hit_s3:
+            assert c_s3_dry is not None
+            final_vocals_src = c_s3_dry
+            emit("log", message=f"{msg_prefix}Reusing cached dereverb ({dereverb_model})")
+        elif need_s3:
             d_ckpt = DEREVERB_MODELS.get(dereverb_model, SEPARATOR_MODELS["dereverb"])
             emit(
                 "progress",
@@ -504,6 +691,7 @@ def run_separation_pipeline(
                 model_file_dir=str(sep_model_dir),
                 output_dir=str(tmp_dir),
                 output_format="WAV",
+                use_autocast=use_autocast,
             )
             sep3.load_model(model_filename=d_ckpt)
             files3 = sep3.separate(str(final_vocals_src))
@@ -514,13 +702,18 @@ def run_separation_pipeline(
             state["done"] = int(state["done"]) + 1
             files3_abs = [str(tmp_dir / Path(f).name) if not Path(f).is_absolute() else f for f in files3]
             final_vocals_src = _pick_stem(files3_abs, ("(noreverb)", "noreverb", "dry"))
+            if c_s3_dry is not None and cache_dir is not None:
+                _atomic_cache_copy(final_vocals_src, c_s3_dry)
+                _touch_cache_dir(cache_dir)
 
         final_vocals = out_dir / "vocals.wav"
-        final_inst = out_dir / "instrumental.wav"
         shutil.copy2(final_vocals_src, final_vocals)
-        shutil.copy2(inst_path, final_inst)
 
-        result: dict[str, Path] = {"vocals": final_vocals, "instrumental": final_inst}
+        result: dict[str, Path] = {"vocals": final_vocals}
+        if inst_path is not None and inst_path.exists():
+            final_inst = out_dir / "instrumental.wav"
+            shutil.copy2(inst_path, final_inst)
+            result["instrumental"] = final_inst
         if backing_path is not None and backing_path.exists():
             final_backing = out_dir / "backing.wav"
             shutil.copy2(backing_path, final_backing)
@@ -656,21 +849,9 @@ def cmd_train(args: argparse.Namespace) -> int:
 
     work_dir = Path(tempfile.mkdtemp(prefix="ace_rvc_train_"))
     try:
-        dataset_dir = out_dir / "dataset"
-        existing_dataset_wavs = sorted(dataset_dir.glob("*.wav")) if dataset_dir.is_dir() else []
         clean_wavs: list[np.ndarray] = []
-        new_clean_wavs: list[np.ndarray] = []
 
-        meta_path = out_dir / "meta.json"
         req_sr = int(getattr(args, "sample_rate", 0) or 0)
-        if args.append and meta_path.is_file() and req_sr <= 0:
-            try:
-                old_meta = json.loads(meta_path.read_text("utf-8-sig"))
-                old_sr = int(old_meta.get("sr") or 0)
-                if old_sr in RVC_V2_TRAIN_CONFIGS:
-                    req_sr = old_sr
-            except Exception:
-                pass
         if req_sr <= 0:
             req_sr = 40000
         if req_sr not in RVC_V2_TRAIN_CONFIGS:
@@ -686,28 +867,14 @@ def cmd_train(args: argparse.Namespace) -> int:
         )
         emit("log", message=f"Training config: RVC v2 {sr_tag} (hop={hop_train}, n_mels={n_mels}), base={base_name}")
 
-        if args.append:
-            if not existing_dataset_wavs:
-                raise RuntimeError(
-                    "Existing voice model has no cached clean vocal dataset; cannot append and retrain."
-                )
-            emit(
-                "progress",
-                stage="separate",
-                progress=0.0,
-                message=f"Loading {len(existing_dataset_wavs)} cached clean vocal track(s)...",
-            )
-            for cached_wav in existing_dataset_wavs:
-                clean_wavs.append(load_audio_mono(cached_wav, sr_train))
-
         input_paths = [Path(p) for p in args.inputs]
         n_inputs = max(len(input_paths), 1)
-        passes_per_song = 1 + int(not args.no_karaoke) + int(not args.no_dereverb)
+        passes_per_song = int(not args.skip_vocal_sep) + int(not args.no_karaoke) + int(not args.no_dereverb)
         sep_batch_state = {"t0": time.monotonic(), "done": 0, "total": len(input_paths) * passes_per_song}
         for idx, src in enumerate(input_paths):
             if not src.exists():
                 raise FileNotFoundError(f"Input audio not found: {src}")
-            if args.skip_separation:
+            if args.skip_separation or passes_per_song <= 0:
                 wav_path = src
             else:
                 done_p = int(sep_batch_state["done"])
@@ -731,6 +898,7 @@ def cmd_train(args: argparse.Namespace) -> int:
                     sep_model_dir=sep_dir,
                     remove_backing=not args.no_karaoke,
                     remove_reverb=not args.no_dereverb,
+                    skip_vocal_sep=args.skip_vocal_sep,
                     dereverb_model="anvuew",
                     progress_range=(0.12 * (idx / n_inputs), 0.12 * ((idx + 1) / n_inputs)),
                     msg_prefix=song_prefix,
@@ -739,7 +907,6 @@ def cmd_train(args: argparse.Namespace) -> int:
                 wav_path = stems["vocals"]
             wav_sr = load_audio_mono(wav_path, sr_train)
             clean_wavs.append(wav_sr)
-            new_clean_wavs.append(wav_sr)
 
         emit("progress", stage="preprocess", progress=0.12, message="Slicing and cleaning vocals")
         clips: list[np.ndarray] = []
@@ -1019,25 +1186,8 @@ def cmd_train(args: argparse.Namespace) -> int:
         atomic_torch_save(model_dest, ckpt_out)
         atomic_write_bytes(out_dir / "added.index", index_staged.read_bytes())
 
-        dataset_dir.mkdir(parents=True, exist_ok=True)
-        next_idx = len(existing_dataset_wavs) + 1 if args.append else 1
-        for w in new_clean_wavs:
-            while (dataset_dir / f"vocal_{next_idx:03d}.wav").exists():
-                next_idx += 1
-            atomic_write_wav(dataset_dir / f"vocal_{next_idx:03d}.wav", w, sr_train)
-            next_idx += 1
-        total_dataset_count = sum(1 for _ in dataset_dir.glob("*.wav"))
-
         now_ts = int(time.time())
-        created_at = now_ts
         meta_path = out_dir / "meta.json"
-        if args.append and meta_path.is_file():
-            try:
-                old_meta = json.loads(meta_path.read_text("utf-8-sig"))
-                if int(old_meta.get("created_at") or 0) > 0:
-                    created_at = int(old_meta["created_at"])
-            except Exception:
-                pass
 
         meta = {
             "name": args.name or out_dir.name,
@@ -1049,13 +1199,12 @@ def cmd_train(args: argparse.Namespace) -> int:
             "dropped_noise_clips": dropped_noise,
             "clean_vocal_seconds": round(total_seconds, 2),
             "clip_count": len(dataset_items),
-            "dataset_count": total_dataset_count,
             "median_f0_hz": round(ref_median_f0, 2),
             "f0_p05_hz": ref_f0_stats["f0_p05_hz"],
             "f0_p95_hz": ref_f0_stats["f0_p95_hz"],
             "warning": short_sample_warning,
             "elapsed_seconds": round(time.time() - t0, 1),
-            "created_at": created_at,
+            "created_at": now_ts,
             "updated_at": now_ts,
         }
         atomic_write_json(meta_path, meta)
@@ -1446,6 +1595,9 @@ def cmd_convert(args: argparse.Namespace) -> int:
 
         inst_stereo: Optional[np.ndarray] = None
         backing_stereo: Optional[np.ndarray] = None
+        cache_root = str(getattr(args, "cache_dir", "") or "").strip()
+        song_cache_dir = (Path(cache_root) / _file_sha256_prefix(target_path)) if (cache_root and not args.skip_separation) else None
+        f0_src_tag = "no_karaoke" if args.no_karaoke else f"karaoke_{args.karaoke_model}"
         if args.skip_separation:
             vocals_path = target_path
         else:
@@ -1459,6 +1611,8 @@ def cmd_convert(args: argparse.Namespace) -> int:
                 dereverb_model=args.dereverb_model,
                 progress_range=(0.05, 0.55),
                 eta_tail_ratio=0.35,
+                use_autocast=False,
+                cache_dir=song_cache_dir,
             )
             vocals_path = stems["vocals"]
             inst_stereo = load_audio_stereo(stems["instrumental"], sr=44100)
@@ -1487,7 +1641,12 @@ def cmd_convert(args: argparse.Namespace) -> int:
             index = faiss.read_index(str(index_path))
             big_npy = index.reconstruct_n(0, index.ntotal)
 
-        song_f0_stats = estimate_song_f0(vocals_16k, rmvpe)
+        song_f0_stats = _load_cached_f0(song_cache_dir, f0_src_tag)
+        if song_f0_stats is not None:
+            emit("log", message="Reusing cached vocal F0 range stats")
+        else:
+            song_f0_stats = estimate_song_f0(vocals_16k, rmvpe)
+            _save_cached_f0(song_cache_dir, f0_src_tag, song_f0_stats)
 
         # Auto pitch estimation
         cross_gender = str(args.cross_gender or "off")
@@ -1716,6 +1875,11 @@ def cmd_analyze_f0(args: argparse.Namespace) -> int:
                     emit("progress", stage="analyze", progress=0.2 + 0.75 * ((idx + 1) / len(wavs)), message=f"Analyzed {idx + 1}/{len(wavs)}")
             stats = f0_range_stats(np.concatenate(voiced_chunks)) if voiced_chunks else f0_range_stats(np.array([], dtype=np.float32))
         else:
+            no_karaoke = bool(getattr(args, "no_karaoke", False))
+            karaoke_model = str(getattr(args, "karaoke_model", "gabox") or "gabox")
+            cache_root = str(getattr(args, "cache_dir", "") or "").strip()
+            song_cache_dir = (Path(cache_root) / _file_sha256_prefix(in_path)) if (cache_root and not args.skip_separation) else None
+            f0_src_tag = "no_karaoke" if no_karaoke else f"karaoke_{karaoke_model}"
             if args.skip_separation:
                 vocals_path = in_path
             else:
@@ -1723,16 +1887,26 @@ def cmd_analyze_f0(args: argparse.Namespace) -> int:
                     input_path=in_path,
                     out_dir=work_dir / "sep",
                     sep_model_dir=sep_dir,
-                    remove_backing=True,
+                    remove_backing=not no_karaoke,
                     remove_reverb=False,
+                    karaoke_model=karaoke_model,
+                    eta_tail_ratio=0.1,
+                    use_autocast=False,
+                    cache_dir=song_cache_dir,
                 )
                 vocals_path = stems["vocals"]
-            emit("progress", stage="analyze", progress=0.75, message="Extracting vocal pitch range (RMVPE)")
-            vocals_16k = load_audio_mono(vocals_path, 16000)
-            b, a = signal.butter(5, 48.0 / 8000.0, btype="high")
-            vocals_16k = signal.filtfilt(b, a, vocals_16k).astype(np.float32)
-            rmvpe = RMVPE(str(rvc_dir / "rmvpe.pt"), is_half=is_half, device=device)
-            stats = estimate_song_f0(vocals_16k, rmvpe)
+            cached_stats = _load_cached_f0(song_cache_dir, f0_src_tag)
+            if cached_stats is not None:
+                emit("log", message="Reusing cached vocal F0 range stats")
+                stats = cached_stats
+            else:
+                emit("progress", stage="analyze", progress=0.75, eta_sec=5.0, eta_scope="stage", message="Extracting vocal pitch range (RMVPE)")
+                vocals_16k = load_audio_mono(vocals_path, 16000)
+                b, a = signal.butter(5, 48.0 / 8000.0, btype="high")
+                vocals_16k = signal.filtfilt(b, a, vocals_16k).astype(np.float32)
+                rmvpe = RMVPE(str(rvc_dir / "rmvpe.pt"), is_half=is_half, device=device)
+                stats = estimate_song_f0(vocals_16k, rmvpe)
+                _save_cached_f0(song_cache_dir, f0_src_tag, stats)
         emit("done", stage="analyze", **stats)
         return 0
     finally:
@@ -1746,9 +1920,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_dl = sub.add_parser("download-models", help="Download and verify RVC v2 & Roformer weights")
     p_dl.add_argument("--skip-separator", action="store_true")
-    p_dl.add_argument("--base", choices=list(PRETRAINED_BASES), default="klm43_x3", help="Pretrained base model family")
+    p_dl.add_argument("--skip-pretrained", action="store_true")
+    p_dl.add_argument("--only-optional", action="store_true", help="Only download requested optional base/separator models")
+    p_dl.add_argument("--base", choices=["none", *PRETRAINED_BASES.keys()], default="klm43_x3", help="Pretrained base model family")
     p_dl.add_argument("--sample-rate", choices=["40k", "48k", "all"], default="all", help="Pretrained sample rate(s)")
+    p_dl.add_argument("--karaoke-model", choices=["", *KARAOKE_MODELS.keys()], default="")
+    p_dl.add_argument("--dereverb-model", choices=["", *DEREVERB_MODELS.keys()], default="")
     p_dl.set_defaults(func=cmd_download_models)
+
+    p_st = sub.add_parser("selftest", help="Verify embedded Python, dependencies, and CUDA GPU availability")
+    p_st.set_defaults(func=cmd_selftest)
 
     p_sep = sub.add_parser("separate", help="Run BS-Roformer + Karaoke + Dereverb vocal separation")
     p_sep.add_argument("--input", required=True)
@@ -1763,12 +1944,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("--name", default="")
     p_tr.add_argument("--epochs", type=int, default=0, help="0 = auto (120 for <2min, 200 otherwise)")
     p_tr.add_argument("--batch-size", type=int, default=8)
-    p_tr.add_argument("--sample-rate", type=int, choices=[0, 40000, 48000], default=0, help="0 = auto (keep on append, else 40000)")
+    p_tr.add_argument("--sample-rate", type=int, choices=[0, 40000, 48000], default=0, help="0 = auto (40000)")
     p_tr.add_argument("--base", choices=["auto", *PRETRAINED_BASES.keys()], default="auto", help="Pretrained base model")
     p_tr.add_argument("--skip-separation", action="store_true")
+    p_tr.add_argument("--skip-vocal-sep", action="store_true", help="Skip BS-Roformer vocal separation (for dry/mic recordings) while keeping optional dereverb")
     p_tr.add_argument("--no-karaoke", action="store_true")
     p_tr.add_argument("--no-dereverb", action="store_true")
-    p_tr.add_argument("--append", action="store_true", help="Merge new inputs with cached dataset/*.wav in --output-dir and retrain")
     p_tr.set_defaults(func=cmd_train)
 
     p_cv = sub.add_parser("convert", help="Convert target song vocals using an RVC v2 model")
@@ -1793,11 +1974,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_cv.add_argument("--dereverb-model", choices=list(DEREVERB_MODELS), default="less_aggressive")
     p_cv.add_argument("--cross-gender", choices=["off", "f2m", "m2f"], default="off", help="Cross-gender optimization mode")
     p_cv.add_argument("--smooth-f0", action="store_true", help="Apply median F0 smoothing to reduce pitch jitter/glitches")
+    p_cv.add_argument("--cache-dir", default="", help="Optional directory to cache separated stems and F0 stats by input hash")
     p_cv.set_defaults(func=cmd_convert)
 
     p_f0 = sub.add_parser("analyze-f0", help="Analyze vocal F0 range (p05/p50/p95 Hz) for a song or dry vocal folder")
     p_f0.add_argument("--input", required=True, help="Audio file or directory of dry vocal WAVs")
     p_f0.add_argument("--skip-separation", action="store_true", help="Treat input as dry vocals")
+    p_f0.add_argument("--no-karaoke", action="store_true")
+    p_f0.add_argument("--karaoke-model", choices=list(KARAOKE_MODELS), default="gabox")
+    p_f0.add_argument("--cache-dir", default="", help="Optional directory to cache separated stems and F0 stats by input hash")
     p_f0.set_defaults(func=cmd_analyze_f0)
 
     return p

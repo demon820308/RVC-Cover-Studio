@@ -7,11 +7,12 @@ if exist "%CD%\studio.env" (
   )
 )
 if not defined YOYO_RUNTIME_DIR set "YOYO_RUNTIME_DIR=%CD%\runtime"
-set "PY=%YOYO_RUNTIME_DIR%\rvc-venv\Scripts\python.exe"
+set "PY=%YOYO_RUNTIME_DIR%\python\python.exe"
+if not exist "%PY%" set "PY=%YOYO_RUNTIME_DIR%\rvc-venv\Scripts\python.exe"
 if not exist "%PY%" set "PY=python"
 "%PY%" "%CD%\app\rvc_studio.py" %*
 if errorlevel 1 (
   echo.
-  echo [ERROR] Failed to start YoYo RVC Cover Studio. Check Python or runtime\rvc-venv.
+  echo [ERROR] Failed to start YoYo RVC Cover Studio. Check runtime\python or run the desktop launcher.
   pause
 )

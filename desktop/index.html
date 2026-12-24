@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YoYo RVC Studio</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">Y</div>
+        <div>
+          <h1>YoYo RVC Studio</h1>
+          <div id="platformMeta" class="brand-meta" data-i18n="meta.loading">正在检测系统与显卡环境...</div>
+        </div>
+      </div>
+      <div class="row">
+        <nav class="tabs">
+          <button id="tabSetup" class="tab-btn active" type="button" data-i18n="tabs.setup">环境与安装</button>
+          <button id="tabSettings" class="tab-btn" type="button" data-i18n="tabs.settings">设置与维护</button>
+        </nav>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="zh-CN">中文</option>
+          <option value="en-US">English</option>
+        </select>
+        <button id="launchBtn" class="primary" type="button" data-i18n="btn.launch">启动工作台</button>
+      </div>
+    </header>
+
+    <div id="globalNotice" class="notice" data-i18n="notice.checking">正在检测本地运行环境...</div>
+    <div id="gpuNotice" class="notice hidden"></div>
+
+    <section id="viewSetup" class="shell">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="dir.title">数据与模型目录</h2>
+          <span id="diskMeta" class="card-sub" data-i18n="dir.diskDefault">建议剩余空间 ≥ 20 GB</span>
+        </div>
+        <div class="row">
+          <input id="dirInput" type="text" data-i18n-placeholder="dir.placeholder" placeholder="选择存放运行时、模型与作品的目录（可指向已有 YoYo-RVC-Cover 文件夹）" style="flex:1" />
+          <button id="browseBtn" type="button" data-i18n="dir.browse">浏览目录</button>
+          <button id="saveDirBtn" type="button" data-i18n="dir.apply">应用路径</button>
+          <button id="openDirBtn" type="button" data-i18n="dir.open">打开目录</button>
+        </div>
+        <div id="pathWarnings" class="notice warn hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="components.title">本地组件状态</h2>
+          <button id="probeNetBtn" type="button" data-i18n="components.probeNet">探测网络源</button>
+        </div>
+        <div class="check-grid">
+          <div class="check-item">
+            <span id="dotPython" class="dot"></span>
+            <div>
+              <div class="check-label" data-i18n="components.python.label">内置独立 Python 3.11 (CUDA 12.4)</div>
+              <div id="descPython" class="check-desc" data-i18n="components.checking">检测中...</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <span id="dotCore" class="dot"></span>
+            <div>
+              <div class="check-label" data-i18n="components.core.label">RVC 核心权重（RMVPE + ContentVec）</div>
+              <div id="descCore" class="check-desc" data-i18n="components.checking">检测中...</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <span id="dotSep" class="dot"></span>
+            <div>
+              <div class="check-label" data-i18n="components.sep.label">默认人声分离权重（Roformer 3 阶段）</div>
+              <div id="descSep" class="check-desc" data-i18n="components.checking">检测中...</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <span id="dotTrain" class="dot"></span>
+            <div>
+              <div class="check-label" data-i18n="components.train.label">训练预训练底模（KLM 48k / 40k）</div>
+              <div id="descTrain" class="check-desc" data-i18n="components.checking">检测中...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;padding-top:6px">
+          <label class="chk-inline">
+            <input id="includeTrainBases" type="checkbox" checked />
+            <span data-i18n="components.includeTrain">同时下载训练底模（+2.5 GB，仅翻唱可取消勾选）</span>
+          </label>
+          <button id="installAllBtn" class="primary" type="button" data-i18n="btn.installAll">一键安装运行时与模型</button>
+        </div>
+
+        <div id="progressWrap" class="progress-wrap hidden">
+          <div class="progress-head">
+            <span id="progressTitle" data-i18n="progress.preparing">准备中...</span>
+            <span id="progressStats">--</span>
+          </div>
+          <div class="bar-track"><div id="progressFill" class="bar-fill"></div></div>
+          <pre id="progressLog" class="log-box"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewSettings" class="shell hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="settings.title">网络与行为设置</h2>
+          <span class="card-sub" data-i18n="settings.sub">修改后立即生效，不影响已有模型与翻唱作品</span>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="modelSourceSelect" data-i18n="settings.modelSource">模型下载源</label>
+            <select id="modelSourceSelect">
+              <option value="auto" data-i18n="settings.modelSource.auto">自动探测（国内自动切 hf-mirror）</option>
+              <option value="hf-mirror" data-i18n="settings.modelSource.mirror">hf-mirror（国内镜像）</option>
+              <option value="huggingface" data-i18n="settings.modelSource.hf">HuggingFace（官方源）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="proxyInput" data-i18n="settings.proxy">HTTP / SOCKS5 代理（可选）</label>
+            <input id="proxyInput" type="text" data-i18n-placeholder="settings.proxyPlaceholder" placeholder="留空直连，例如 http://127.0.0.1:7890" />
+          </div>
+        </div>
+        <label class="toggle-row">
+          <div>
+            <div class="check-label" data-i18n="settings.closeToTray">关闭窗口时最小化到系统托盘</div>
+            <div class="check-desc" data-i18n="settings.closeToTrayDesc">保持本地服务后台就绪；关闭此项则直接退出并释放显存</div>
+          </div>
+          <input id="closeToTrayInput" type="checkbox" />
+        </label>
+        <div class="row" style="justify-content:flex-end">
+          <button id="saveSettingsBtn" class="primary" type="button" data-i18n="settings.save">保存设置</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="tools.title">维护与诊断工具</h2>
+          <span class="card-sub" data-i18n="tools.sub">均不删除 voice-models/ 与 voice-covers/</span>
+        </div>
+        <div class="tool-grid">
+          <div class="tool-box">
+            <div>
+              <h3 data-i18n="tools.cache.title">清理临时与 uv 缓存</h3>
+              <p id="cacheDesc" data-i18n="tools.cache.desc">清理上传临时文件与包下载缓存</p>
+            </div>
+            <button id="cleanCacheBtn" type="button" data-i18n="tools.cache.btn">一键清理</button>
+          </div>
+          <div class="tool-box">
+            <div>
+              <h3 data-i18n="tools.diag.title">导出脱敏诊断报告</h3>
+              <p data-i18n="tools.diag.desc">汇总显卡、目录、组件状态（自动隐藏代理凭据）</p>
+            </div>
+            <button id="exportDiagBtn" type="button" data-i18n="tools.diag.btn">导出报告</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-bar">
+      <span data-i18n="footer.hint">开源本地工具（MIT）· 所有音频仅在本机 NVIDIA GPU 处理，请仅使用拥有合法授权的素材</span>
+      <button id="quitBtn" class="danger" type="button" data-i18n="footer.quit">彻底退出并释放显存</button>
+    </footer>
+  </main>
+  <script src="./i18n.js"></script>
+  <script src="./launcher.js"></script>
+</body>
+</html>
