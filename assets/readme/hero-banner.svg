@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="YoYo RVC Cover Studio Hero Banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090c12"/>
+      <stop offset="50%" stop-color="#0e1422"/>
+      <stop offset="100%" stop-color="#0b0f19"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3b6cf5" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#3b6cf5"/>
+      <stop offset="65%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="60%" stop-color="#dbeafe"/>
+      <stop offset="100%" stop-color="#6ee7b7"/>
+    </linearGradient>
+    <radialGradient id="glowL" cx="20%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#3b6cf5" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3b6cf5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowR" cx="82%" cy="48%" r="40%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="barGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#3b6cf5"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#1e293b" stroke-width="0.7" opacity="0.45"/>
+    </pattern>
+    <style>
+      .bar { fill: url(#barGrad); opacity: 0.85; transform-box: fill-box; transform-origin: center; animation: eq 1.4s ease-in-out infinite alternate; }
+      .b1 { animation-delay: 0.00s; animation-duration: 1.15s; }
+      .b2 { animation-delay: 0.15s; animation-duration: 1.35s; }
+      .b3 { animation-delay: 0.30s; animation-duration: 1.00s; }
+      .b4 { animation-delay: 0.45s; animation-duration: 1.50s; }
+      .b5 { animation-delay: 0.20s; animation-duration: 1.25s; }
+      .b6 { animation-delay: 0.55s; animation-duration: 1.10s; }
+      .b7 { animation-delay: 0.10s; animation-duration: 1.45s; }
+      .b8 { animation-delay: 0.38s; animation-duration: 1.20s; }
+      .b9 { animation-delay: 0.62s; animation-duration: 1.30s; }
+      .b10 { animation-delay: 0.25s; animation-duration: 1.05s; }
+      .b11 { animation-delay: 0.48s; animation-duration: 1.40s; }
+      .b12 { animation-delay: 0.18s; animation-duration: 1.18s; }
+      .pulse { animation: pulse 2.4s ease-in-out infinite; }
+      .scan { animation: scan 5.5s linear infinite; }
+      @keyframes eq {
+        0% { transform: scaleY(0.28); opacity: 0.45; }
+        100% { transform: scaleY(1.0); opacity: 0.95; }
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 0.55; }
+        50% { opacity: 1; }
+      }
+      @keyframes scan {
+        0% { transform: translateX(-300px); }
+        100% { transform: translateX(1200px); }
+      }
+    </style>
+  </defs>
+
+  <rect width="1200" height="300" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#grid)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#glowL)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#glowR)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="17.5" fill="none" stroke="#253047" stroke-width="1.5"/>
+
+  <!-- Animated top accent line -->
+  <rect x="0" y="0" width="1200" height="3" fill="url(#accentLine)" opacity="0.9"/>
+  <rect class="scan" x="0" y="0" width="260" height="3" fill="#6ee7b7" opacity="0.9"/>
+
+  <!-- Left badge & title -->
+  <g transform="translate(68, 66)">
+    <rect x="0" y="0" width="212" height="26" rx="13" fill="#131c2e" stroke="#2b3f66" stroke-width="1"/>
+    <circle class="pulse" cx="15" cy="13" r="4" fill="#34d399"/>
+    <text x="27" y="17.5" font-family="system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" font-weight="600" fill="#a7f3d0" letter-spacing="0.4">LOCAL GPU · FAIRSEQ-FREE RVC v2</text>
+
+    <text x="0" y="88" font-family="system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="50" font-weight="800" fill="url(#titleGrad)" letter-spacing="-0.8">YoYo RVC Cover Studio</text>
+    <text x="0" y="124" font-family="system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="18.5" font-weight="400" fill="#94a3b8">开源本地人声训练、录音采集、全曲翻唱与四轨实时混音工作台</text>
+
+    <!-- Feature pills -->
+    <g transform="translate(0, 152)">
+      <rect x="0" y="0" width="108" height="28" rx="7" fill="#151d2e" stroke="#283552"/>
+      <text x="54" y="18.5" text-anchor="middle" font-family="system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">Tauri v2 原生外壳</text>
+
+      <rect x="118" y="0" width="128" height="28" rx="7" fill="#151d2e" stroke="#283552"/>
+      <text x="182" y="18.5" text-anchor="middle" font-family="system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">3 阶段 Roformer 分离</text>
+
+      <rect x="256" y="0" width="108" height="28" rx="7" fill="#151d2e" stroke="#283552"/>
+      <text x="310" y="18.5" text-anchor="middle" font-family="system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">48kHz 录音棚</text>
+
+      <rect x="374" y="0" width="108" height="28" rx="7" fill="#151d2e" stroke="#283552"/>
+      <text x="428" y="18.5" text-anchor="middle" font-family="system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">四轨实时调音台</text>
+
+      <rect x="492" y="0" width="96" height="28" rx="7" fill="#151d2e" stroke="#283552"/>
+      <text x="540" y="18.5" text-anchor="middle" font-family="system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">中英双语 i18n</text>
+    </g>
+  </g>
+
+  <!-- Right animated equalizer waveform card -->
+  <g transform="translate(888, 66)">
+    <rect x="0" y="0" width="244" height="168" rx="16" fill="#0f1523" fill-opacity="0.9" stroke="#27344f" stroke-width="1"/>
+    <text x="20" y="28" font-family="system-ui, 'Segoe UI', monospace" font-size="11" fill="#64748b" letter-spacing="1">LIVE DSP ENGINE · CUDA 12.4</text>
+    <circle class="pulse" cx="220" cy="24" r="4" fill="#3b6cf5"/>
+
+    <g transform="translate(22, 48)">
+      <rect class="bar b1"  x="0"   y="12" width="10" height="72" rx="5"/>
+      <rect class="bar b2"  x="17"  y="4"  width="10" height="88" rx="5"/>
+      <rect class="bar b3"  x="34"  y="18" width="10" height="60" rx="5"/>
+      <rect class="bar b4"  x="51"  y="0"  width="10" height="96" rx="5"/>
+      <rect class="bar b5"  x="68"  y="14" width="10" height="68" rx="5"/>
+      <rect class="bar b6"  x="85"  y="6"  width="10" height="84" rx="5"/>
+      <rect class="bar b7"  x="102" y="2"  width="10" height="92" rx="5"/>
+      <rect class="bar b8"  x="119" y="16" width="10" height="64" rx="5"/>
+      <rect class="bar b9"  x="136" y="8"  width="10" height="80" rx="5"/>
+      <rect class="bar b10" x="153" y="20" width="10" height="56" rx="5"/>
+      <rect class="bar b11" x="170" y="10" width="10" height="76" rx="5"/>
+      <rect class="bar b12" x="187" y="16" width="10" height="64" rx="5"/>
+    </g>
+
+    <text x="20" y="152" font-family="system-ui, 'Segoe UI', monospace" font-size="10.5" fill="#94a3b8">RMVPE · ContentVec · KLM/TITAN</text>
+  </g>
+</svg>
