@@ -133,6 +133,9 @@ class Handler(BaseHTTPRequestHandler):
                     start = int(m[1])
                 if m[2]:
                     end = min(int(m[2]), size - 1)
+                else:
+                    # Cap open-ended Range chunks so Windows releases the WAV handle promptly
+                    end = min(start + 2 * 1024 * 1024 - 1, size - 1)
                 if start >= size or start > end:
                     self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
                     self.send_header("Content-Range", f"bytes */{size}")
@@ -158,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 try:
                     self.wfile.write(chunk)
-                except (BrokenPipeError, ConnectionResetError):
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     break
                 remaining -= len(chunk)
 
@@ -601,7 +604,9 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "无效的 Content-Length"})
         if length <= 0 or length > voice_enhance.MAX_ENHANCE_BYTES:
-            return self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "录音为空或超过 64 MB 限制"})
+            return self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "录音为空或超过 128 MB 限制"})
+        raw_fname = urllib.parse.unquote(self.headers.get("X-Filename") or "").strip()
+        fname = _safe_filename(raw_fname) if raw_fname else ""
         chunks: list[bytes] = []
         remaining = length
         try:
@@ -611,7 +616,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise IOError("上传连接中断")
                 chunks.append(chunk)
                 remaining -= len(chunk)
-            enhanced = voice_enhance.enhance_recording(b"".join(chunks), mode, MGR.models_root)
+            enhanced = voice_enhance.enhance_recording(b"".join(chunks), mode, MGR.models_root, filename=fname)
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "audio/wav")
             self.send_header("Cache-Control", "no-store")

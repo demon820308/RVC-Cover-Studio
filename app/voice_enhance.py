@@ -11,7 +11,9 @@ import io
 import math
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 import types
 from pathlib import Path
@@ -27,7 +29,7 @@ RESEMBLE_FILES = (
     "enhancer_stage2/ds/G/default/mp_rank_00_model_states.pt",
 )
 VALID_MODES = ("studio_eq", "resemble")
-MAX_ENHANCE_BYTES = 64 * 1024 * 1024
+MAX_ENHANCE_BYTES = 128 * 1024 * 1024
 
 _RESEMBLE_LOCK = threading.Lock()
 _RESEMBLE_CACHE: dict[str, Any] = {"run_dir": None, "device": None, "model": None}
@@ -129,8 +131,36 @@ def _biquad_highshelf(sr: int, f0: float, gain_db: float, s: float = 0.7) -> tup
     return b / a_coef[0], a_coef / a_coef[0]
 
 
-def _read_mono_wav(wav_bytes: bytes) -> tuple[np.ndarray, int]:
-    audio, sr = sf.read(io.BytesIO(wav_bytes), dtype="float32", always_2d=False)
+def _decode_with_ffmpeg(audio_bytes: bytes, filename: str = "") -> tuple[np.ndarray, int]:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise ValueError("无法解码该音频格式（未找到 ffmpeg），请转换为 WAV 后重试")
+    suffix = Path(filename).suffix.lower() if filename else ""
+    if not suffix or len(suffix) > 8 or not suffix[1:].isalnum():
+        suffix = ".bin"
+    with tempfile.TemporaryDirectory(prefix="yoyo_enh_") as tmpdir:
+        in_path = Path(tmpdir) / f"in{suffix}"
+        out_path = Path(tmpdir) / "out.wav"
+        in_path.write_bytes(audio_bytes)
+        res = subprocess.run(
+            [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(in_path), "-ac", "1", "-ar", "48000", "-f", "wav", "-c:a", "pcm_f32le", str(out_path)],
+            capture_output=True,
+            timeout=120,
+        )
+        if res.returncode != 0 or not out_path.is_file():
+            err_msg = res.stderr.decode("utf-8", errors="ignore").strip()
+            raise ValueError(f"音频解码失败：{err_msg or '格式不受支持'}")
+        audio, sr = sf.read(str(out_path), dtype="float32", always_2d=False)
+    if audio.ndim > 1:
+        audio = audio.mean(axis=1)
+    return np.ascontiguousarray(audio, dtype=np.float32), int(sr)
+
+
+def _read_mono_wav(wav_bytes: bytes, filename: str = "") -> tuple[np.ndarray, int]:
+    try:
+        audio, sr = sf.read(io.BytesIO(wav_bytes), dtype="float32", always_2d=False)
+    except Exception:
+        audio, sr = _decode_with_ffmpeg(wav_bytes, filename)
     if audio.ndim > 1:
         audio = audio.mean(axis=1)
     if audio.size < 64:
@@ -149,9 +179,9 @@ def _write_pcm16_wav(audio: np.ndarray, sr: int) -> bytes:
     return buf.getvalue()
 
 
-def enhance_studio_eq(wav_bytes: bytes) -> bytes:
+def enhance_studio_eq(wav_bytes: bytes, filename: str = "") -> bytes:
     """Timbre-preserving studio vocal polish: HPF, anti-mud cut, chest warmth, air shelf, gentle RMS comp."""
-    y, sr = _read_mono_wav(wav_bytes)
+    y, sr = _read_mono_wav(wav_bytes, filename)
     nyq = sr * 0.5
 
     # 1. Remove sub-bass rumble / DC offset
@@ -271,6 +301,7 @@ def enhance_resemble(
     wav_bytes: bytes,
     models_dir: Path,
     *,
+    filename: str = "",
     lambd: float = 0.5,
     tau: float = 0.4,
     nfe: int = 32,
@@ -282,7 +313,7 @@ def enhance_resemble(
     import torch
     import torchaudio.functional as AF
 
-    y, sr = _read_mono_wav(wav_bytes)
+    y, sr = _read_mono_wav(wav_bytes, filename)
     with _RESEMBLE_LOCK:
         model, device = _get_resemble_model(models_dir)
         from resemble_enhance.inference import inference
@@ -299,9 +330,9 @@ def enhance_resemble(
     return _write_pcm16_wav(out, sr)
 
 
-def enhance_recording(wav_bytes: bytes, mode: str, models_dir: Path) -> bytes:
+def enhance_recording(wav_bytes: bytes, mode: str, models_dir: Path, filename: str = "") -> bytes:
     if mode == "studio_eq":
-        return enhance_studio_eq(wav_bytes)
+        return enhance_studio_eq(wav_bytes, filename=filename)
     if mode == "resemble":
-        return enhance_resemble(wav_bytes, models_dir)
+        return enhance_resemble(wav_bytes, models_dir, filename=filename)
     raise ValueError(f"Unsupported enhance mode: {mode}")

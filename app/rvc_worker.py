@@ -1474,7 +1474,7 @@ def _rubberband_shift(audio: np.ndarray, sr: int, semitones: float, work_dir: Pa
     return shifted.astype(np.float32)
 
 
-def _calc_sweet_spot_pitch(meta: dict[str, Any], song_stats: dict[str, float], mode: str = "f2m") -> int:
+def _calc_sweet_spot_pitch(meta: dict[str, Any], song_stats: dict[str, float], mode: str = "f2m", strong: bool = False) -> int:
     """Cross-gender key shift: align median p50 while clamping p95 (f2m) or flooring p05 (m2f)."""
     ref_p05 = float(meta.get("f0_p05_hz", 0.0))
     ref_p50 = float(meta.get("median_f0_hz", 0.0))
@@ -1485,17 +1485,18 @@ def _calc_sweet_spot_pitch(meta: dict[str, Any], song_stats: dict[str, float], m
     if ref_p50 <= 40.0 or tgt_p50 <= 40.0:
         return -5 if mode == "m2f" else 5
     shift = int(round(12.0 * math.log2(ref_p50 / tgt_p50)))
+    margin = 0 if strong else 1
     if mode == "m2f":
         if ref_p05 > 40.0 and tgt_p05 > 40.0:
-            # Allow at most -1 semitone below model's p05 floor to avoid muffled/growly lows.
-            min_shift = int(round(12.0 * math.log2(ref_p05 / tgt_p05))) - 1
+            # Strict floor in strong mode so lows stay inside the model's trained chest range.
+            min_shift = int(round(12.0 * math.log2(ref_p05 / tgt_p05))) - margin
             shift = max(shift, min_shift)
         else:
             shift = max(shift, -7)
         return max(-12, min(6, shift))
     if ref_p95 > 40.0 and tgt_p95 > 40.0:
-        # Allow at most +1 semitone above model's p95 ceiling to prevent cracked/robotic high notes.
-        max_shift = int(round(12.0 * math.log2(ref_p95 / tgt_p95))) + 1
+        # Strict ceiling in strong mode so highs stay inside the model's trained range.
+        max_shift = int(round(12.0 * math.log2(ref_p95 / tgt_p95))) + margin
         shift = min(shift, max_shift)
     else:
         shift = min(shift, 7)
@@ -1635,9 +1636,16 @@ def cmd_convert(args: argparse.Namespace) -> int:
         net_g, tgt_sr, version = build_synthesizer_from_ckpt(ckpt, is_half=is_half, device=device)
         del ckpt
 
+        cross_gender = str(args.cross_gender or "off")
+        is_cross_gender = cross_gender in ("f2m", "m2f", "f2m_strong", "m2f_strong")
+        cross_dir = cross_gender.removesuffix("_strong")
+        is_strong_gender = cross_gender.endswith("_strong")
+        eff_index_rate = max(float(args.index_rate), 0.85) if is_strong_gender else float(args.index_rate)
+        eff_protect = max(float(args.protect), 0.45) if is_strong_gender else float(args.protect)
+
         index = None
         big_npy = None
-        if index_path and index_path.exists() and args.index_rate > 0.0:
+        if index_path and index_path.exists() and eff_index_rate > 0.0:
             index = faiss.read_index(str(index_path))
             big_npy = index.reconstruct_n(0, index.ntotal)
 
@@ -1649,11 +1657,9 @@ def cmd_convert(args: argparse.Namespace) -> int:
             _save_cached_f0(song_cache_dir, f0_src_tag, song_f0_stats)
 
         # Auto pitch estimation
-        cross_gender = str(args.cross_gender or "off")
-        is_cross_gender = cross_gender in ("f2m", "m2f")
         if str(args.pitch).lower() == "auto":
             if is_cross_gender:
-                f0_up_key = _calc_sweet_spot_pitch(meta, song_f0_stats, mode=cross_gender)
+                f0_up_key = _calc_sweet_spot_pitch(meta, song_f0_stats, mode=cross_dir, strong=is_strong_gender)
                 emit("log", message=f"Cross-gender ({cross_gender}) sweet-spot pitch shift selected: {f0_up_key:+d} semitones")
             else:
                 ref_f0 = float(meta.get("median_f0_hz", 0.0))
@@ -1675,7 +1681,9 @@ def cmd_convert(args: argparse.Namespace) -> int:
 
         content_vocals_16k: Optional[np.ndarray] = None
         if is_cross_gender:
-            formant_shift = 2.0 if cross_gender == "f2m" else -2.0
+            formant_shift = (3.0 if is_strong_gender else 2.0) * (1.0 if cross_dir == "f2m" else -1.0)
+            if is_strong_gender:
+                emit("log", message=f"Strong cross-gender ({cross_gender}): effective index_rate={eff_index_rate:.2f}, protect={eff_protect:.2f}")
             try:
                 emit("log", message=f"Applying cross-gender ({cross_gender}) formant pre-shift ({formant_shift:+.1f} st) for ContentVec")
                 content_vocals_16k = _rubberband_shift(vocals_16k, 16000, formant_shift, work_dir, "cv_formant")
@@ -1716,8 +1724,8 @@ def cmd_convert(args: argparse.Namespace) -> int:
                 f0_up_key,
                 index,
                 big_npy,
-                args.index_rate,
-                args.protect,
+                eff_index_rate,
+                eff_protect,
                 device,
                 is_half,
                 content_audio_16k=cv_seg,
@@ -1972,7 +1980,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cv.add_argument("--no-dereverb", action="store_true")
     p_cv.add_argument("--karaoke-model", choices=list(KARAOKE_MODELS), default="gabox")
     p_cv.add_argument("--dereverb-model", choices=list(DEREVERB_MODELS), default="less_aggressive")
-    p_cv.add_argument("--cross-gender", choices=["off", "f2m", "m2f"], default="off", help="Cross-gender optimization mode")
+    p_cv.add_argument("--cross-gender", choices=["off", "f2m", "f2m_strong", "m2f", "m2f_strong"], default="off", help="Cross-gender optimization mode")
     p_cv.add_argument("--smooth-f0", action="store_true", help="Apply median F0 smoothing to reduce pitch jitter/glitches")
     p_cv.add_argument("--cache-dir", default="", help="Optional directory to cache separated stems and F0 stats by input hash")
     p_cv.set_defaults(func=cmd_convert)

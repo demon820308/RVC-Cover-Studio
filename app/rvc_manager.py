@@ -130,18 +130,31 @@ PRETRAINED_BASE_FILES = {
 }
 
 
+def _safe_replace(src: Path, dst: Path, retries: int = 12, delay: float = 0.05) -> None:
+    """Retry os.replace briefly to ride out transient Windows read-handle locks."""
+    for i in range(retries):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if i == retries - 1:
+                src.unlink(missing_ok=True)
+                raise
+            time.sleep(delay)
+
+
 def _atomic_write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".part")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    _safe_replace(tmp, path)
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".part")
     tmp.write_bytes(data)
-    os.replace(tmp, path)
+    _safe_replace(tmp, path)
 
 
 def _kill_process_tree(proc: subprocess.Popen[Any]) -> None:
@@ -1090,7 +1103,7 @@ class RvcManager:
             # Keep vocals.wav in sync with latest EQ/reverb settings
             tmp_voc = cover_dir / "vocals.wav.part"
             sf.write(str(tmp_voc), np.clip(voc, -0.99, 0.99), sr_v, subtype="PCM_16", format="WAV")
-            os.replace(tmp_voc, voc_path)
+            _safe_replace(tmp_voc, voc_path)
         else:
             voc, sr_v = sf.read(str(voc_path), dtype="float32", always_2d=True)
 
@@ -1137,7 +1150,7 @@ class RvcManager:
         out_wav = cover_dir / "cover.wav"
         tmp_wav = cover_dir / "cover.wav.part"
         sf.write(str(tmp_wav), mixed, sr_v, subtype="PCM_16", format="WAV")
-        os.replace(tmp_wav, out_wav)
+        _safe_replace(tmp_wav, out_wav)
 
         meta["vocal_gain_db"] = round(voc_db, 2)
         meta["inst_gain_db"] = round(inst_db, 2)
@@ -1549,7 +1562,7 @@ class RvcManager:
             cmd.extend(["--karaoke-model", karaoke_model])
         if dereverb_model in ("anvuew", "less_aggressive"):
             cmd.extend(["--dereverb-model", dereverb_model])
-        if cross_gender in ("f2m", "m2f"):
+        if cross_gender in ("f2m", "m2f", "f2m_strong", "m2f_strong"):
             cmd.extend(["--cross-gender", cross_gender])
         if smooth_f0:
             cmd.append("--smooth-f0")

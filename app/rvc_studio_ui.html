@@ -126,8 +126,10 @@
               <label for="conv-cross-gender" data-i18n="convert.crossGender">跨性别优化模式</label>
               <select id="conv-cross-gender">
                 <option value="off" data-i18n="convert.crossOff">关闭（通用）</option>
-                <option value="f2m" data-i18n="convert.crossF2M">女唱男（共振峰 +2.0）</option>
-                <option value="m2f" data-i18n="convert.crossM2F">男唱女（共振峰 -2.0）</option>
+                <option value="f2m" data-i18n="convert.crossF2M">女唱男 · 平衡（共振峰 +2.0）</option>
+                <option value="f2m_strong" data-i18n="convert.crossF2MStrong">女唱男 · 纯正女声（共振峰 +3.0）</option>
+                <option value="m2f" data-i18n="convert.crossM2F">男唱女 · 平衡（共振峰 -2.0）</option>
+                <option value="m2f_strong" data-i18n="convert.crossM2FStrong">男唱女 · 纯正男声（共振峰 -3.0）</option>
               </select>
             </div>
           </div>
@@ -226,6 +228,16 @@
             </span>
           </button>
           <div id="train-chips" class="chips"></div>
+          <div id="train-enh-bar" class="train-enh-bar" hidden>
+            <div class="train-enh-row">
+              <select id="train-enh-mode" class="rec-enh-select" aria-label="Voice polish mode">
+                <option value="studio_eq" data-i18n="rec.enhStudioEq">稳妥润色（去闷+增厚）</option>
+                <option value="resemble" data-i18n="rec.enhResemble">AI 棚录重塑（Resemble）</option>
+              </select>
+              <button type="button" class="btn sm" id="btn-train-enh-all" data-i18n="train.enhAllBtn">润色全部</button>
+            </div>
+            <small class="muted" data-i18n="train.enhHint">仅建议用于纯人声/录音素材，带伴奏歌曲请勿润色</small>
+          </div>
 
           <div class="box-card">
             <div class="checks">
@@ -535,6 +547,8 @@
       <div class="rec-takes-head-bar">
         <div class="rec-takes-head" data-i18n="rec.takesTitle">本段录音（支持多录几条叠加时长）</div>
         <div class="rec-enh-bar">
+          <button type="button" class="btn sm" id="btn-rec-import" data-i18n="rec.importBtn">导入录音</button>
+          <input id="rec-import-file" type="file" accept=".wav,.mp3,.flac,.m4a,.ogg,.aac,.webm,audio/*" multiple hidden>
           <select id="rec-enh-mode" class="rec-enh-select" aria-label="Voice polish mode">
             <option value="studio_eq" data-i18n="rec.enhStudioEq">稳妥润色（去闷+增厚）</option>
             <option value="resemble" data-i18n="rec.enhResemble">AI 棚录重塑（Resemble）</option>
@@ -812,9 +826,60 @@ function bindDrop(dropEl, inputEl, onFiles) {
   ["dragleave","drop"].forEach((ev) => dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.remove("over"); }));
   dropEl.addEventListener("drop", (e) => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) onFiles(f); });
 }
-bindDrop($("train-drop"), $("train-files"), (files) => {
-  trainFiles = trainFiles.concat(files);
+let trainFileSeq = 1;
+let trainEnhanceBusy = false;
+const trainPreviewAudio = new Audio();
+let trainPlayingId = null;
+
+function stopTrainPreview() {
+  trainPreviewAudio.pause();
+  trainPreviewAudio.currentTime = 0;
+  trainPlayingId = null;
+}
+trainPreviewAudio.addEventListener("ended", () => {
+  trainPlayingId = null;
   renderTrainChips();
+});
+
+function revokeTrainItem(item) {
+  if (item.url) URL.revokeObjectURL(item.url);
+  if (item.enhanced) {
+    Object.values(item.enhanced).forEach((e) => { if (e && e.url) URL.revokeObjectURL(e.url); });
+  }
+}
+
+function makeEnhancedFileName(origName, mode) {
+  const stem = String(origName || "audio").replace(/\.[^.]+$/, "");
+  const suffix = mode === "resemble" ? "_ai" : "_eq";
+  return `${stem}${suffix}.wav`;
+}
+
+function getTrainActiveMedia(item) {
+  const ver = item.activeVersion || "raw";
+  if (ver !== "raw" && item.enhanced && item.enhanced[ver]) {
+    return { ...item.enhanced[ver], version: ver };
+  }
+  if (!item.url) item.url = URL.createObjectURL(item.raw);
+  return { file: item.raw, url: item.url, version: "raw" };
+}
+
+function addTrainFiles(files) {
+  for (const f of files) {
+    trainFiles.push({
+      id: trainFileSeq++,
+      raw: f,
+      enhanced: {},
+      activeVersion: "raw",
+      url: "",
+      enhancing: false,
+    });
+  }
+  renderTrainChips();
+  if (typeof refreshEnhanceStatus === "function") refreshEnhanceStatus();
+}
+
+bindDrop($("train-drop"), $("train-files"), (files) => {
+  addTrainFiles(files);
 });
 bindDrop($("conv-drop"), $("conv-file"), (files) => {
   convFile = files[0];
@@ -826,13 +891,149 @@ bindDrop($("conv-drop"), $("conv-file"), (files) => {
 });
 
 function renderTrainChips() {
-  $("train-chips").innerHTML = trainFiles.map((f, i) =>
-    `<span class="chip">${esc(f.name)}<button type="button" data-rm="${i}">×</button></span>`
-  ).join("");
+  const box = $("train-chips");
+  const bar = $("train-enh-bar");
+  if (!trainFiles.length) {
+    box.innerHTML = "";
+    if (bar) bar.hidden = true;
+    return;
+  }
+  const anyBusy = trainEnhanceBusy || trainFiles.some((x) => x.enhancing);
+  box.innerHTML = trainFiles.map((item) => {
+    const playing = trainPlayingId === item.id;
+    const enh = item.enhanced || {};
+    const ver = item.activeVersion || "raw";
+    const hasEnh = Boolean(enh.studio_eq || enh.resemble);
+    const verPills = hasEnh
+      ? `<span class="rec-ver-group">
+          <button type="button" class="rec-ver-pill${ver === "raw" ? " active" : ""}" data-tf-ver="raw" data-tf-id="${item.id}">${esc(_tr("rec.verRaw"))}</button>
+          ${enh.studio_eq ? `<button type="button" class="rec-ver-pill${ver === "studio_eq" ? " active" : ""}" data-tf-ver="studio_eq" data-tf-id="${item.id}">${esc(_tr("rec.verEq"))}</button>` : ""}
+          ${enh.resemble ? `<button type="button" class="rec-ver-pill${ver === "resemble" ? " active" : ""}" data-tf-ver="resemble" data-tf-id="${item.id}">${esc(_tr("rec.verAi"))}</button>` : ""}
+        </span>`
+      : "";
+    return `<div class="train-file-row">
+      <div class="train-file-main">
+        <span class="train-file-name" title="${esc(item.raw.name)}">${esc(item.raw.name)}</span>
+        ${verPills}
+      </div>
+      <div class="train-file-acts">
+        <button type="button" class="tf-ico" data-tf-play="${item.id}" title="${esc(_tr(playing ? "rec.pause" : "rec.play"))}" ${item.enhancing ? "disabled" : ""}>${playing ? "■" : "▶"}</button>
+        <button type="button" class="tf-btn" data-tf-enh="${item.id}" ${item.enhancing || trainEnhanceBusy ? "disabled" : ""}>${esc(_tr(item.enhancing ? "rec.enhancing" : "rec.enhBtn"))}</button>
+        <button type="button" class="tf-rm" data-tf-rm="${item.id}" title="${esc(_tr("btn.delete"))}" ${item.enhancing ? "disabled" : ""}>×</button>
+      </div>
+    </div>`;
+  }).join("");
+  if (bar) {
+    bar.hidden = false;
+    const sel = $("train-enh-mode");
+    if (sel) {
+      sel.value = recState.enhanceMode;
+      sel.disabled = anyBusy;
+    }
+    const btn = $("btn-train-enh-all");
+    if (btn) {
+      btn.disabled = anyBusy;
+      btn.textContent = _tr(anyBusy ? "rec.enhancing" : "train.enhAllBtn");
+    }
+  }
 }
-$("train-chips").addEventListener("click", (e) => {
-  const i = e.target.dataset?.rm;
-  if (i !== undefined) { trainFiles.splice(Number(i), 1); renderTrainChips(); }
+
+async function enhanceTrainItem(item, mode) {
+  if (!item || item.enhancing) return false;
+  item.enhancing = true;
+  renderTrainChips();
+  try {
+    const blob = await requestVoiceEnhance(item.raw, mode, item.raw.name);
+    const file = new File([blob], makeEnhancedFileName(item.raw.name, mode), { type: "audio/wav" });
+    if (item.enhanced[mode] && item.enhanced[mode].url) URL.revokeObjectURL(item.enhanced[mode].url);
+    const url = URL.createObjectURL(blob);
+    item.enhanced[mode] = { file, blob, url };
+    item.activeVersion = mode;
+    if (trainPlayingId === item.id) {
+      trainPreviewAudio.src = url;
+      trainPreviewAudio.play().catch(() => { trainPlayingId = null; renderTrainChips(); });
+    }
+    return true;
+  } catch (err) {
+    showToast(_tr("rec.enhFail", { msg: err && err.message ? err.message : String(err) }), "err");
+    return false;
+  } finally {
+    item.enhancing = false;
+    renderTrainChips();
+  }
+}
+
+$("train-chips").addEventListener("click", async (e) => {
+  const verBtn = e.target.closest("[data-tf-ver]");
+  if (verBtn) {
+    const id = Number(verBtn.dataset.tfId);
+    const item = trainFiles.find((x) => x.id === id);
+    if (!item) return;
+    item.activeVersion = verBtn.dataset.tfVer;
+    if (trainPlayingId === id) {
+      trainPreviewAudio.src = getTrainActiveMedia(item).url;
+      trainPreviewAudio.play().catch(() => { trainPlayingId = null; renderTrainChips(); });
+    }
+    renderTrainChips();
+    return;
+  }
+  const playBtn = e.target.closest("[data-tf-play]");
+  if (playBtn) {
+    const id = Number(playBtn.dataset.tfPlay);
+    if (trainPlayingId === id) {
+      stopTrainPreview();
+      renderTrainChips();
+      return;
+    }
+    const item = trainFiles.find((x) => x.id === id);
+    if (!item) return;
+    stopTrainPreview();
+    trainPlayingId = id;
+    trainPreviewAudio.src = getTrainActiveMedia(item).url;
+    trainPreviewAudio.play().catch(() => { trainPlayingId = null; renderTrainChips(); });
+    renderTrainChips();
+    return;
+  }
+  const enhBtn = e.target.closest("[data-tf-enh]");
+  if (enhBtn) {
+    const id = Number(enhBtn.dataset.tfEnh);
+    const item = trainFiles.find((x) => x.id === id);
+    if (!item || item.enhancing || trainEnhanceBusy) return;
+    if (await enhanceTrainItem(item, recState.enhanceMode)) {
+      showToast(_tr("rec.enhDone", { n: 1 }), "ok");
+    }
+    return;
+  }
+  const rmBtn = e.target.closest("[data-tf-rm]");
+  if (rmBtn) {
+    const id = Number(rmBtn.dataset.tfRm);
+    const idx = trainFiles.findIndex((x) => x.id === id);
+    if (idx >= 0) {
+      if (trainPlayingId === id) stopTrainPreview();
+      revokeTrainItem(trainFiles[idx]);
+      trainFiles.splice(idx, 1);
+      renderTrainChips();
+    }
+  }
+});
+
+$("train-enh-mode").addEventListener("change", () => {
+  recState.enhanceMode = $("train-enh-mode").value || "studio_eq";
+  if ($("rec-enh-mode")) $("rec-enh-mode").value = recState.enhanceMode;
+});
+
+$("btn-train-enh-all").addEventListener("click", async () => {
+  if (!trainFiles.length || trainEnhanceBusy) return;
+  trainEnhanceBusy = true;
+  renderTrainChips();
+  const mode = recState.enhanceMode;
+  let okCount = 0;
+  for (const item of [...trainFiles]) {
+    if (await enhanceTrainItem(item, mode)) okCount++;
+  }
+  trainEnhanceBusy = false;
+  renderTrainChips();
+  if (okCount > 0) showToast(_tr("rec.enhDone", { n: okCount }), "ok");
 });
 
 /* Models */
@@ -1218,9 +1419,10 @@ async function selectCover(id, autoplay = false) {
 }
 
 function getStemUrl(c, stem) {
-  if (stem === "vocals" && c.has_vocals) return c.vocals_url;
+  const q = c._av ? `?v=${c._av}` : "";
+  if (stem === "vocals" && c.has_vocals) return `${c.vocals_url}${q}`;
   if (stem === "inst" && c.has_inst) return c.inst_url;
-  return `${c.audio_url}${c._av ? "?v=" + c._av : ""}`;
+  return `${c.audio_url}${q}`;
 }
 function syncPlayerUI(reloadSrc = false, autoplay = false) {
   const c = covers.find((x) => x.id === selectedCoverId);
@@ -1402,12 +1604,17 @@ function renderDetailDrawer() {
   `;
 }
 
-/* Dual-track WebAudio Mixer */
+/* Multi-track WebAudio Mixer */
+function releaseAudioEl(a) {
+  if (!a) return;
+  try { a.pause(); a.removeAttribute("src"); a.load(); } catch {}
+}
 function stopActiveMixer() {
   if (!activeMixer) return;
-  try { activeMixer.vocAudio.pause(); } catch {}
-  try { activeMixer.instAudio.pause(); } catch {}
-  try { activeMixer.backAudio?.pause(); } catch {}
+  releaseAudioEl(activeMixer.vocAudio);
+  releaseAudioEl(activeMixer.instAudio);
+  releaseAudioEl(activeMixer.backAudio);
+  try { activeMixer.ctx?.close(); } catch {}
   activeMixer = null;
   const b = $("btn-mix-play");
   if (b) b.textContent = _tr("detail.mixerPlay");
@@ -1432,7 +1639,7 @@ function getOrCreateMixer(c) {
   if (activeMixer && activeMixer.id === c.id) return activeMixer;
   stopActiveMixer();
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const vocAudio = new Audio(c.vocals_url), instAudio = new Audio(c.inst_url);
+  const vocAudio = new Audio(`${c.vocals_url}${c._av ? "?v=" + c._av : ""}`), instAudio = new Audio(c.inst_url);
   vocAudio.preload = "auto"; instAudio.preload = "auto";
   const vocGain = ctx.createGain(), instGain = ctx.createGain(), masterGain = ctx.createGain();
   const presFilter = ctx.createBiquadFilter();
@@ -1727,9 +1934,13 @@ document.addEventListener("click", async (e) => {
     if ($("d-sl-comp")) payload.comp = Number($("d-sl-comp").value);
     if ($("d-sl-dly")) payload.delay = Number($("d-sl-dly").value);
     e.target.disabled = true;
+    // Release open audio streams before remix overwrites vocals.wav / cover.wav on Windows
+    if (activeMixer?.id === selectedCoverId) stopActiveMixer();
+    if (mainAudio.dataset.cid === selectedCoverId) {
+      releaseAudioEl(mainAudio); mainAudio.dataset.cid = ""; playing = false; $("btn-play").innerHTML = PLAY_SVG;
+    }
     try {
       const res = await api(`/api/studio/rvc/covers/${encodeURIComponent(selectedCoverId)}/remix`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      if (activeMixer?.id === selectedCoverId) stopActiveMixer();
       const c = covers.find((x) => x.id === selectedCoverId);
       if (c) { Object.assign(c, res); c._av = Date.now(); delete waveCache[c.id]; loadWaveform(c.id); syncPlayerUI(true, false); }
       showToast(_tr("toast.remixed"), "ok");
@@ -2066,7 +2277,7 @@ $("btn-primary-act").addEventListener("click", async () => {
     $("btn-primary-act").disabled = true;
     try {
       const uploadIds = [];
-      for (const f of trainFiles) uploadIds.push(await uploadFile(f));
+      for (const item of trainFiles) uploadIds.push(await uploadFile(getTrainActiveMedia(item).file));
       await api("/api/studio/rvc/models/train", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, upload_ids: uploadIds, epochs: Number($("train-epochs").value) || 0, sample_rate: Number($("train-sr").value) || 0, base_model: $("train-base").value || "auto", skip_vocal_sep: $("train-skip-vocal-sep").checked, no_karaoke: $("train-no-karaoke").checked, no_dereverb: $("train-no-dereverb").checked }),
@@ -2318,45 +2529,55 @@ function revokeTakeUrls(take) {
 async function refreshEnhanceStatus() {
   try {
     recState.enhanceStatus = await api("/api/studio/rvc/record/enhance/status");
-    const opt = $("rec-enh-mode") && $("rec-enh-mode").querySelector('option[value="resemble"]');
-    if (opt && recState.enhanceStatus && recState.enhanceStatus.resemble) {
-      const st = recState.enhanceStatus.resemble;
+    const st = recState.enhanceStatus && recState.enhanceStatus.resemble;
+    if (!st) return;
+    ["rec-enh-mode", "train-enh-mode"].forEach((sid) => {
+      const opt = $(sid) && $(sid).querySelector('option[value="resemble"]');
+      if (!opt) return;
       opt.disabled = !st.available;
       opt.textContent = !st.available
         ? _tr("rec.enhResemble")
         : (st.model_ready ? _tr("rec.enhResemble") : _tr("rec.enhResembleNeedDl"));
-    }
+    });
   } catch {}
+}
+
+async function requestVoiceEnhance(blob, mode, filename = "recording.wav") {
+  if (mode === "resemble" && recState.enhanceStatus && recState.enhanceStatus.resemble && !recState.enhanceStatus.resemble.model_ready) {
+    showToast(_tr("rec.enhFirstDlHint"), "ok");
+  }
+  const res = await fetch(`/api/studio/rvc/record/enhance?mode=${encodeURIComponent(mode)}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "X-Filename": encodeURIComponent(filename || "recording.wav"),
+    },
+    body: blob,
+  });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try { const j = await res.json(); if (j && j.error) msg = j.error; } catch {}
+    throw new Error(msg);
+  }
+  const outBlob = await res.blob();
+  if (mode === "resemble" && recState.enhanceStatus && recState.enhanceStatus.resemble) {
+    recState.enhanceStatus.resemble.model_ready = true;
+    refreshEnhanceStatus();
+  }
+  return outBlob;
 }
 
 async function enhanceSingleTake(take, mode) {
   if (!take || take.enhancing) return false;
-  if (mode === "resemble" && recState.enhanceStatus && recState.enhanceStatus.resemble && !recState.enhanceStatus.resemble.model_ready) {
-    showToast(_tr("rec.enhFirstDlHint"), "ok");
-  }
   take.enhancing = true;
   renderRecModal();
   try {
-    const res = await fetch(`/api/studio/rvc/record/enhance?mode=${encodeURIComponent(mode)}`, {
-      method: "POST",
-      headers: { "Content-Type": "audio/wav" },
-      body: take.blob,
-    });
-    if (!res.ok) {
-      let msg = `HTTP ${res.status}`;
-      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch {}
-      throw new Error(msg);
-    }
-    const blob = await res.blob();
+    const blob = await requestVoiceEnhance(take.blob, mode, take.customName || "recording.wav");
     if (!take.enhanced) take.enhanced = {};
     if (take.enhanced[mode] && take.enhanced[mode].url) URL.revokeObjectURL(take.enhanced[mode].url);
     const url = URL.createObjectURL(blob);
     take.enhanced[mode] = { blob, url };
     take.activeVersion = mode;
-    if (mode === "resemble" && recState.enhanceStatus && recState.enhanceStatus.resemble) {
-      recState.enhanceStatus.resemble.model_ready = true;
-      refreshEnhanceStatus();
-    }
     if (recState.playingTakeId === take.id) {
       recState.previewAudio.src = url;
       recState.previewAudio.play().catch(() => {});
@@ -2671,9 +2892,10 @@ function renderRecTakes() {
           ${enh.resemble ? `<button type="button" class="rec-ver-pill${activeVer === "resemble" ? " active" : ""}" data-rec-ver="resemble" data-take-id="${t.id}">${esc(_tr("rec.verAi"))}</button>` : ""}
         </span>`
       : "";
+    const title = t.customName || _tr("rec.takeLabel", { n: idx + 1 });
     return `<div class="rec-take-row">
       <div class="rec-take-info">
-        <strong>${esc(_tr("rec.takeLabel", { n: idx + 1 }))}</strong>
+        <strong title="${esc(title)}">${esc(title)}</strong>
         <span class="rec-take-dur">${fmtMMSS(t.duration)}</span>
         ${verPills}
       </div>
@@ -2879,6 +3101,44 @@ $("rec-tabs").addEventListener("click", (e) => {
 
 $("rec-enh-mode").addEventListener("change", () => {
   recState.enhanceMode = $("rec-enh-mode").value || "studio_eq";
+  if ($("train-enh-mode")) $("train-enh-mode").value = recState.enhanceMode;
+});
+
+$("btn-rec-import").addEventListener("click", () => {
+  if (recState.recording || recState.enhancingAll) return;
+  $("rec-import-file").click();
+});
+
+$("rec-import-file").addEventListener("change", () => {
+  const files = [...($("rec-import-file").files || [])];
+  $("rec-import-file").value = "";
+  if (!files.length) return;
+  for (const f of files) {
+    const url = URL.createObjectURL(f);
+    const take = {
+      id: recState.nextTakeSeq++,
+      blob: f,
+      url,
+      duration: 0,
+      customName: f.name,
+      enhanced: {},
+      activeVersion: "raw",
+      enhancing: false,
+    };
+    recState.takes[recState.seg].push(take);
+    const probe = new Audio();
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => {
+      if (Number.isFinite(probe.duration) && probe.duration > 0) {
+        take.duration = probe.duration;
+        renderRecModal();
+      }
+      probe.src = "";
+    };
+    probe.src = url;
+  }
+  renderRecModal();
+  showToast(_tr("rec.importedToast", { n: files.length }), "ok");
 });
 
 $("btn-rec-enh-all").addEventListener("click", async () => {
@@ -2971,14 +3231,19 @@ $("btn-rec-apply").addEventListener("click", () => {
   recState.takes.forEach((arr, segIdx) => {
     arr.forEach((t, takeIdx) => {
       const media = getTakeActiveMedia(t);
-      const suffix = media.version === "studio_eq" ? "_eq" : media.version === "resemble" ? "_ai" : "";
-      const fname = `rec_s${segIdx + 1}_take${takeIdx + 1}${suffix}.wav`;
-      added.push(new File([media.blob], fname, { type: "audio/wav" }));
+      let fname;
+      if (t.customName) {
+        fname = media.version === "raw" ? t.customName : makeEnhancedFileName(t.customName, media.version);
+      } else {
+        const suffix = media.version === "studio_eq" ? "_eq" : media.version === "resemble" ? "_ai" : "";
+        fname = `rec_s${segIdx + 1}_take${takeIdx + 1}${suffix}.wav`;
+      }
+      const mime = media.version === "raw" && media.blob && media.blob.type ? media.blob.type : "audio/wav";
+      added.push(new File([media.blob], fname, { type: mime }));
     });
   });
   if (!added.length) return;
-  trainFiles = trainFiles.concat(added);
-  renderTrainChips();
+  addTrainFiles(added);
   $("train-skip-vocal-sep").checked = true;
   $("train-no-karaoke").checked = true;
   savePrefs();

@@ -56,6 +56,27 @@ class VoiceEnhanceTests(unittest.TestCase):
         self.assertIn("available", st["resemble"])
         self.assertIn("model_ready", st["resemble"])
 
+    def test_ffmpeg_fallback_handles_m4a_or_mp3(self) -> None:
+        import shutil
+        import subprocess
+        import tempfile
+
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            self.skipTest("ffmpeg not available")
+        raw_wav = _make_test_wav(48000, 1.2)
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "in.wav"
+            dst = Path(td) / "in.m4a"
+            src.write_bytes(raw_wav)
+            subprocess.run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(src), "-c:a", "aac", str(dst)], check=True)
+            m4a_bytes = dst.read_bytes()
+        out = voice_enhance.enhance_recording(m4a_bytes, "studio_eq", REPO_ROOT / "models", filename="voice_memo.m4a")
+        audio, sr = sf.read(io.BytesIO(out), dtype="float32")
+        self.assertEqual(sr, 48000)
+        self.assertEqual(audio.ndim, 1)
+        self.assertGreater(audio.size, 40000)
+
 
 if __name__ == "__main__":
     unittest.main()

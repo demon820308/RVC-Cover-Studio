@@ -356,10 +356,48 @@ input[type=file] { font-size: 11px; color: var(--muted); }
   color: #fff;
   box-shadow: inset 0 0 0 1px rgba(148, 168, 255, 0.72);
 }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips { display: flex; flex-direction: column; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--bg-lite); border-radius: 999px; font-size: 10.5px; }
 .chip button { color: var(--muted); font-size: 13px; padding: 0; line-height: 1; }
 .chip button:hover { color: var(--err); }
+.train-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg-lite);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+}
+.train-file-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; flex-wrap: wrap; }
+.train-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 145px; font-weight: 500; }
+.train-file-acts { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.tf-ico, .tf-btn, .tf-rm {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.84);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+.tf-ico:hover:not(:disabled), .tf-btn:hover:not(:disabled) { background: rgba(148, 168, 255, 0.22); color: #fff; }
+.tf-rm { background: transparent; color: var(--muted); font-size: 14px; padding: 1px 4px; }
+.tf-rm:hover:not(:disabled) { color: var(--err); }
+.tf-ico:disabled, .tf-btn:disabled, .tf-rm:disabled { opacity: 0.45; cursor: not-allowed; }
+.train-enh-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.train-enh-row { display: flex; align-items: center; gap: 6px; }
+.train-enh-row .rec-enh-select { flex: 1; min-width: 0; }
+.train-enh-bar small { font-size: 10.5px; line-height: 1.35; }
 .checks { display: flex; flex-direction: column; gap: 6px; }
 .checks label { display: inline-flex; align-items: center; gap: 7px; color: rgba(255, 255, 255, 0.82); cursor: pointer; font-size: 11px; }
 .banner {
