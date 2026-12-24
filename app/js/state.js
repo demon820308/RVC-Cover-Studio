@@ -8,7 +8,7 @@ export const MIC_STORE_KEY = "yoyo_preferred_mic_id";
 export const REC_SCRIPTS = [1, 2, 3, 4, 5];
 export const REC_TARGET_SR = 48000;
 export const PREF_IDS = [
-  "train-name", "train-epochs", "train-sr", "train-base", "train-skip-vocal-sep", "train-no-karaoke", "train-no-dereverb",
+  "train-sr", "train-base",
   "conv-model", "conv-pitch", "conv-pitch-custom",
   "conv-reverb", "conv-gain", "conv-index", "conv-protect", "conv-cross-gender", "conv-smooth-f0",
   "conv-no-karaoke", "conv-no-dereverb", "conv-karaoke-model", "conv-dereverb-model",

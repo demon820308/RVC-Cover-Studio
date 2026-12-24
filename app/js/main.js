@@ -12,7 +12,8 @@ import {
   getOrCreateMixer, initDetailMixer,
 } from "./detail-mixer.js";
 import {
-  addTrainFiles, getTrainActiveMedia, refreshRecDevices, toggleRecording,
+  addTrainFiles, clearRecTakes, getTrainActiveMedia, refreshRecDevices,
+  renderTrainChips, revokeTrainItem, stopTrainPreview, toggleRecording,
   closeRecModal, renderRecModal, initRecorder,
 } from "./recorder.js";
 import {
@@ -77,6 +78,25 @@ function switchTab(tab) {
   $("btn-primary-act").textContent = _tr(tab === "train" ? "btn.startTrain" : "btn.startConvert");
   syncPrimaryBtnState();
   updateLibCount();
+  savePrefs();
+}
+
+function resetTrainPanel() {
+  $("train-name").value = "";
+  $("train-epochs").value = "0";
+  $("train-skip-vocal-sep").checked = false;
+  $("train-no-karaoke").checked = false;
+  $("train-no-dereverb").checked = false;
+  $("train-files").value = "";
+  stopTrainPreview();
+  for (const item of state.trainFiles) revokeTrainItem(item);
+  state.trainFiles = [];
+  renderTrainChips();
+  if (!recState.recording) {
+    clearRecTakes();
+    recState.seg = 0;
+    renderRecModal();
+  }
   savePrefs();
 }
 
@@ -451,6 +471,7 @@ export async function pollStatus() {
     } else state.jobTimer.active = false;
     if (state.lastActive && !state.busy) {
       if (job.kind === "analyze" && !job.error && job.result) state.songRange = job.result;
+      if (job.kind === "train" && !job.error) resetTrainPanel();
       await refreshLists();
       if (!job.error) showToast(_tr(job.kind === "convert" ? "toast.convertDone" : "toast.taskDone"), "ok");
     }

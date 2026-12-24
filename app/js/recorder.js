@@ -21,6 +21,14 @@ export function revokeTrainItem(item) {
   }
 }
 
+export function clearRecTakes() {
+  stopRecPreview();
+  for (const arr of recState.takes) {
+    for (const t of arr) revokeTakeUrls(t);
+    arr.length = 0;
+  }
+}
+
 export function makeEnhancedFileName(origName, mode) {
   const stem = String(origName || "audio").replace(/\.[^.]+$/, "");
   const suffix = mode === "resemble" ? "_ai" : "_eq";
@@ -774,11 +782,7 @@ export function initRecorder() {
     const total = recState.takes.flat().length;
     if (!total || recState.recording) return;
     if (!(await askConfirm({ title: _tr("rec.clearAll"), message: _tr("rec.clearConfirm", { n: total }), okText: _tr("rec.clearAll") }))) return;
-    stopRecPreview();
-    for (const arr of recState.takes) {
-      for (const t of arr) revokeTakeUrls(t);
-      arr.length = 0;
-    }
+    clearRecTakes();
     renderRecModal();
   });
 
@@ -804,11 +808,7 @@ export function initRecorder() {
     $("train-skip-vocal-sep").checked = true;
     $("train-no-karaoke").checked = true;
     savePrefs();
-    stopRecPreview();
-    for (const arr of recState.takes) {
-      for (const t of arr) revokeTakeUrls(t);
-      arr.length = 0;
-    }
+    clearRecTakes();
     closeRecModal();
     showToast(_tr("rec.appliedToast", { n: added.length }), "ok");
   });
