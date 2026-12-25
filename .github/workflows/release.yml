@@ -83,6 +83,8 @@ jobs:
           if ($LASTEXITCODE -ge 8) { throw "robocopy app failed with exit code $LASTEXITCODE" }
           robocopy "assets" "$stageDir/assets" /E /XD readme /NFL /NDL /NJH /NJS /NC /NS | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "robocopy assets failed with exit code $LASTEXITCODE" }
+          # robocopy exits 1 when files are copied; reset so pwsh does not exit 1 after pure cmdlets
+          $global:LASTEXITCODE = 0
 
           $zipPath = "$relDir/YoYo-RVC-Studio_${ver}_x64-portable.zip"
           Compress-Archive -Path $stageDir -DestinationPath $zipPath -CompressionLevel Optimal -Force
