@@ -6,13 +6,16 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
+import mimetypes
 import os
 import re
 import secrets
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 import webbrowser
 from http import HTTPStatus
@@ -26,6 +29,7 @@ REPO_ROOT = TOOLS_DIR.parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+import ai_theme  # noqa: E402
 import rvc_manager  # noqa: E402
 import voice_enhance  # noqa: E402
 
@@ -57,6 +61,35 @@ def _safe_filename(raw: str) -> str:
     name = urllib.parse.unquote(raw or "").strip().replace("\\", "/").split("/")[-1]
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name).strip(". ")
     return name[:120] if name else "audio.bin"
+
+
+_BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+_LYRIC_PROXY_RULES: dict[tuple[str, str], dict[str, Any]] = {
+    ("https://u.y.qq.com", "/cgi-bin/musicu.fcg"): {
+        "methods": {"POST"},
+        "headers": {"Referer": "https://y.qq.com/", "User-Agent": _BROWSER_UA, "Content-Type": "application/json"},
+    },
+    ("http://complexsearch.kugou.com", "/v2/search/song"): {
+        "methods": {"GET"},
+        "headers": {"User-Agent": "Android14-1070-11070-201-0-SearchSong-wifi", "x-router": "complexsearch.kugou.com"},
+        "pass": {"kg-rec", "kg-rc", "kg-clienttimems", "mid"},
+    },
+    ("http://mobilecdn.kugou.com", "/api/v3/search/song"): {"methods": {"GET"}, "headers": {"User-Agent": _BROWSER_UA}},
+    ("https://krcs.kugou.com", "/search"): {"methods": {"GET"}, "headers": {"User-Agent": _BROWSER_UA}},
+    ("https://lyrics.kugou.com", "/download"): {"methods": {"GET"}, "headers": {"User-Agent": _BROWSER_UA}},
+    ("https://expendablekmr.kugou.com", "/v1/audio_climax/audio"): {"methods": {"GET"}, "headers": {"User-Agent": _BROWSER_UA}},
+    ("https://music.163.com", "/api/cloudsearch/pc"): {"methods": {"GET"}, "headers": {"Referer": "https://music.163.com/", "User-Agent": _BROWSER_UA}},
+    ("https://music.163.com", "/api/song/lyric/v1"): {"methods": {"GET"}, "headers": {"Referer": "https://music.163.com/", "User-Agent": _BROWSER_UA}},
+    ("https://music.163.com", "/api/song/detail/"): {"methods": {"GET"}, "headers": {"Referer": "https://music.163.com/", "User-Agent": _BROWSER_UA}},
+    ("https://music.163.com", "/api/song/chorus"): {"methods": {"GET"}, "headers": {"Referer": "https://music.163.com/", "User-Agent": _BROWSER_UA}},
+    ("https://api.amll.dev", "/v1/lyrics/search"): {"methods": {"GET"}, "headers": {"User-Agent": _BROWSER_UA}},
+    ("https://api.amll.dev", "/v1/lyrics/get"): {"methods": {"GET"}, "headers": {"User-Agent": _BROWSER_UA}},
+}
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def _resolve_upload(upload_id: str) -> Path:
@@ -95,6 +128,7 @@ STYLE_CSS_PATH = TOOLS_DIR / "style.css"
 I18N_JS_PATH = TOOLS_DIR / "i18n.js"
 JS_DIR = TOOLS_DIR / "js"
 LOCALES_DIR = TOOLS_DIR / "locales"
+IMMERSIVE_DIR = TOOLS_DIR / "immersive"
 
 
 
@@ -263,6 +297,42 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if p == "/immersive" or p.startswith("/immersive/"):
+            rel = p[len("/immersive"):].lstrip("/") or "index.html"
+            root_dir = IMMERSIVE_DIR.resolve()
+            target = (root_dir / rel).resolve()
+            if not target.is_relative_to(root_dir):
+                return self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden"})
+            if target.is_dir():
+                target = target / "index.html"
+            if not target.is_file():
+                return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Immersive asset not found"})
+            ext = target.suffix.lower()
+            mime = {
+                ".html": "text/html; charset=utf-8",
+                ".js": "application/javascript; charset=utf-8",
+                ".mjs": "application/javascript; charset=utf-8",
+                ".css": "text/css; charset=utf-8",
+                ".json": "application/json; charset=utf-8",
+                ".svg": "image/svg+xml",
+                ".wasm": "application/wasm",
+                ".fpx": "application/octet-stream",
+                ".woff2": "font/woff2",
+                ".webp": "image/webp",
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+            }.get(ext) or mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+            body = target.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", mime)
+            cache = "public, max-age=31536000, immutable" if rel.startswith("assets/") else "no-cache"
+            self.send_header("Cache-Control", cache)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if p == "/api/lyric-proxy":
+            return self._handle_lyric_proxy("GET", parsed.query)
         if p == "/api/studio/rvc/status":
             return self._send_json(HTTPStatus.OK, MGR.get_status())
         if p == "/api/studio/rvc/models":
@@ -313,7 +383,10 @@ class Handler(BaseHTTPRequestHandler):
         ml = COVER_LYRICS_RE.fullmatch(p)
         if ml:
             try:
-                return self._send_json(HTTPStatus.OK, {"lyrics": MGR.get_cover_lyrics(ml[1])})
+                return self._send_json(HTTPStatus.OK, {
+                    "lyrics": MGR.get_cover_lyrics(ml[1]),
+                    "fia": MGR.get_cover_fia_lyrics(ml[1]),
+                })
             except FileNotFoundError:
                 return self._send_json(HTTPStatus.NOT_FOUND, {"error": "翻唱记录不存在"})
         m = COVER_AUDIO_RE.fullmatch(p)
@@ -330,6 +403,38 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(HTTPStatus.FORBIDDEN, {"error": "会话鉴权失败，请通过启动器或带令牌的本地地址访问。"})
         parsed = urllib.parse.urlsplit(self.path)
         p = parsed.path
+        if p == "/api/lyric-proxy":
+            return self._handle_lyric_proxy("POST", parsed.query)
+        if p == "/api/immersive/ai-theme":
+            body = self._read_json()
+            if body is None:
+                return
+            try:
+                return self._send_json(HTTPStatus.OK, ai_theme.generate_ai_theme(body))
+            except ValueError as err:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
+            except Exception as err:
+                return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(err)})
+        if p == "/api/immersive/ai-theme/test":
+            body = self._read_json()
+            if body is None:
+                return
+            try:
+                return self._send_json(HTTPStatus.OK, ai_theme.test_ai_connection(body))
+            except ValueError as err:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(err)})
+            except Exception as err:
+                return self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "error": str(err)})
+        if p == "/api/immersive/ai-theme/models":
+            body = self._read_json()
+            if body is None:
+                return
+            try:
+                return self._send_json(HTTPStatus.OK, ai_theme.list_ai_models(body))
+            except ValueError as err:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "models": [], "error": str(err)})
+            except Exception as err:
+                return self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "models": [], "error": str(err)})
         if p == "/api/studio/rvc/upload":
             return self._handle_upload()
         if p == "/api/studio/rvc/record/enhance":
@@ -558,7 +663,8 @@ class Handler(BaseHTTPRequestHandler):
         m_lyr = COVER_LYRICS_RE.fullmatch(p)
         if m_lyr:
             try:
-                MGR.save_cover_lyrics(m_lyr[1], str(body.get("lyrics") or ""))
+                fia_val = str(body["fia"]) if "fia" in body and body["fia"] is not None else None
+                MGR.save_cover_lyrics(m_lyr[1], str(body.get("lyrics") or ""), fia=fia_val)
                 return self._send_json(HTTPStatus.OK, {"ok": True})
             except Exception as err:
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
@@ -650,6 +756,74 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(enhanced)
         except Exception as err:
             return self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"润色失败：{err}"})
+
+    def _handle_lyric_proxy(self, method: str, query: str) -> None:
+        qs = urllib.parse.parse_qs(query)
+        target_url = (qs.get("url") or [""])[0].strip()
+        if not target_url:
+            self.send_response(HTTPStatus.FORBIDDEN)
+            self.send_header("X-Folia-Relay", "refused")
+            self.end_headers()
+            self.wfile.write(b"Refused by local lyric proxy")
+            return
+        u = urllib.parse.urlsplit(target_url)
+        origin = f"{u.scheme}://{u.netloc}".lower()
+        rule = _LYRIC_PROXY_RULES.get((origin, u.path))
+        if not rule or method not in rule["methods"]:
+            self.send_response(HTTPStatus.FORBIDDEN)
+            self.send_header("X-Folia-Relay", "refused")
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"Refused by local lyric proxy")
+            return
+
+        req_body: bytes | None = None
+        if method == "POST":
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+            except ValueError:
+                length = 0
+            if length > 65536:
+                self.send_response(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                self.send_header("X-Folia-Relay", "refused")
+                self.end_headers()
+                self.wfile.write(b"Request too large")
+                return
+            req_body = self.rfile.read(max(0, length))
+
+        fwd_headers = dict(rule["headers"])
+        for h_key in rule.get("pass", ()):
+            for raw_k, raw_v in self.headers.items():
+                if raw_k.lower() == h_key:
+                    fwd_headers[raw_k] = raw_v
+
+        req = urllib.request.Request(target_url, data=req_body, headers=fwd_headers, method=method)
+        opener = urllib.request.build_opener(_NoRedirectHandler())
+        try:
+            with opener.open(req, timeout=6) as resp:
+                status = resp.status
+                ctype = resp.headers.get("Content-Type") or "text/plain; charset=utf-8"
+                data = resp.read(2 * 1024 * 1024)
+        except urllib.error.HTTPError as err:
+            status = err.code
+            ctype = err.headers.get("Content-Type") if err.headers else "text/plain; charset=utf-8"
+            data = err.read(2 * 1024 * 1024)
+        except Exception as err:
+            msg = str(err).encode("utf-8", errors="replace")[:200]
+            self.send_response(HTTPStatus.BAD_GATEWAY)
+            self.send_header("X-Folia-Relay", "failed")
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(msg)))
+            self.end_headers()
+            self.wfile.write(msg)
+            return
+
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_DELETE(self) -> None:
         if not self._is_authorized():

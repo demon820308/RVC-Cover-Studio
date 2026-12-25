@@ -1,0 +1,61 @@
+/* Align Folia Sheet / StudioWindow modals with the immersive frosted-glass player surface */
+.st-window {
+  --st-win: var(--yoyo-modal-win) !important;
+  --st-side: var(--yoyo-modal-side) !important;
+  --st-card: var(--yoyo-modal-card) !important;
+  --st-menu: var(--yoyo-modal-menu) !important;
+  --st-pv: var(--yoyo-modal-pv) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  backdrop-filter: blur(28px) saturate(1.4);
+}
+
+/* LyricMatchWindow does not use Sheet/StudioWindow (.st-window); align its scrim, surface, and hardcoded blue accents */
+[data-folia-keyboard-window]:has(> [data-ponder="lyric-match"]) {
+  background-color: var(--sheet-scrim, rgba(0, 0, 0, 0.42)) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+[data-ponder="lyric-match"] {
+  background-color: var(--yoyo-modal-win) !important;
+  border-color: var(--st-line2, rgba(255, 255, 255, 0.16)) !important;
+  color: var(--st-t1) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.4) !important;
+  backdrop-filter: blur(28px) saturate(1.4) !important;
+}
+
+[data-ponder="lyric-match"] [class~="border-blue-400"],
+[data-ponder="lyric-match"] [class~="border-blue-500"] {
+  border-color: var(--st-accent) !important;
+}
+
+[data-ponder="lyric-match"] [class*="border-blue-500/"] {
+  border-color: color-mix(in srgb, var(--st-accent) 48%, transparent) !important;
+}
+
+[data-ponder="lyric-match"] [class*="bg-blue-500/"] {
+  background-color: color-mix(in srgb, var(--st-accent) 18%, transparent) !important;
+}
+
+[data-ponder="lyric-match"] [class*="bg-blue-500/"]:hover {
+  background-color: color-mix(in srgb, var(--st-accent) 28%, transparent) !important;
+}
+
+[data-ponder="lyric-match"] [class~="bg-blue-500"] {
+  background-color: var(--st-accent) !important;
+  color: var(--st-on-accent) !important;
+}
+
+[data-ponder="lyric-match"] [class~="bg-blue-500"]:hover {
+  filter: brightness(1.08);
+}
+
+[data-ponder="lyric-match"] [class*="text-blue-"] {
+  color: var(--st-accent) !important;
+}
+
+/* Align NowPlayingToast concentrically over the bottom-left playlist button and place it on top */
+[data-now-playing-card] {
+  z-index: 65 !important;
+  margin-bottom: -6px;
+}

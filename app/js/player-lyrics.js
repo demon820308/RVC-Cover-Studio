@@ -5,8 +5,55 @@ import {
 } from "./state.js";
 import { selectCover, renderDetailDrawer, stopActiveMixer } from "./detail-mixer.js";
 import { getFilteredCovers, renderCovers, setDetailOpen } from "./main.js";
+import { syncImmersiveUI, syncImmersiveLyrics, handleImmersiveEnded } from "./immersive-player.js";
 
 let waveRafId = 0, waveAudioCtx = null, waveAnalyser = null, waveFreqData = null;
+const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+let eqFilters = [], eqEnabled = false, eqGains = new Array(10).fill(0);
+
+export function setAudioEqualizer(enabled, gains) {
+  eqEnabled = Boolean(enabled);
+  if (Array.isArray(gains) && gains.length === 10) {
+    eqGains = gains.map((g) => Math.max(-12, Math.min(12, Number(g) || 0)));
+  }
+  if (eqFilters.length === 10 && waveAudioCtx) {
+    const t = waveAudioCtx.currentTime;
+    eqFilters.forEach((f, i) => {
+      const target = eqEnabled ? eqGains[i] : 0;
+      f.gain.setTargetAtTime(target, t, 0.015);
+    });
+  }
+}
+
+export function getAudioEnergy() {
+  if (mainAudio.paused || mainAudio.ended || !waveAnalyser || !waveFreqData) {
+    return { power: 0, bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0, active: false, spectrum: null };
+  }
+  waveAnalyser.getByteFrequencyData(waveFreqData);
+  const avg = (start, end) => {
+    let sum = 0;
+    const hi = Math.min(end, waveFreqData.length);
+    for (let k = start; k < hi; k++) sum += waveFreqData[k];
+    const count = Math.max(1, hi - start);
+    return sum / (count * 255);
+  };
+  const bass = avg(0, 4);
+  const lowMid = avg(4, 11);
+  const mid = avg(11, 29);
+  const vocal = avg(29, 65);
+  const treble = avg(65, 128);
+  const power = Math.min(1, bass * 0.4 + lowMid * 0.25 + mid * 0.2 + vocal * 0.1 + treble * 0.05);
+  return {
+    power,
+    bass,
+    lowMid,
+    mid,
+    vocal,
+    treble,
+    active: (bass + mid + vocal) > 0.008,
+    spectrum: waveFreqData,
+  };
+}
 
 export function getPlayRatio() {
   const d = mainAudio.duration || 0;
@@ -28,7 +75,17 @@ export function ensureWaveAnalyser() {
     waveAnalyser.maxDecibels = -12;
     waveAnalyser.smoothingTimeConstant = 0.52;
     const src = waveAudioCtx.createMediaElementSource(mainAudio);
-    src.connect(waveAnalyser);
+    eqFilters = EQ_FREQS.map((freq, idx) => {
+      const f = waveAudioCtx.createBiquadFilter();
+      f.type = idx === 0 ? "lowshelf" : idx === 9 ? "highshelf" : "peaking";
+      f.frequency.value = freq;
+      if (idx > 0 && idx < 9) f.Q.value = 1.4;
+      f.gain.value = eqEnabled ? eqGains[idx] : 0;
+      return f;
+    });
+    let node = src;
+    eqFilters.forEach((f) => { node.connect(f); node = f; });
+    node.connect(waveAnalyser);
     waveAnalyser.connect(waveAudioCtx.destination);
     waveFreqData = new Uint8Array(waveAnalyser.frequencyBinCount);
     if (waveAudioCtx.state === "suspended") waveAudioCtx.resume().catch(() => {});
@@ -208,11 +265,13 @@ export async function loadLyrics(id) {
     try {
       const res = await api(`/api/studio/rvc/covers/${encodeURIComponent(id)}/lyrics`);
       state.lyricsCache[id] = res.lyrics || "";
-    } catch { state.lyricsCache[id] = ""; }
+      state.fiaCache[id] = res.fia || "";
+    } catch { state.lyricsCache[id] = ""; state.fiaCache[id] = ""; }
   }
   const c = state.covers.find((x) => x.id === id);
   state.parsedLyrics = parseLyricsTimeline(state.lyricsCache[id], c?.duration_seconds || 0, loadLyricCal(id));
   state.activeLyricIdx = -1;
+  syncImmersiveUI(true);
 }
 
 export function getStemUrl(c, stem) {
@@ -261,6 +320,7 @@ export function syncPlayerUI(reloadSrc = false, autoplay = false) {
   }
   $("btn-play").innerHTML = state.playing ? PAUSE_SVG : PLAY_SVG;
   $("bar-detail").classList.toggle("active", state.detailOpen);
+  syncImmersiveUI();
 }
 
 export function stepCover(dir) {
@@ -341,8 +401,10 @@ export function initPlayerLyrics() {
     if (mainAudio.duration) $("player-dur").textContent = fmtSec(mainAudio.duration);
     if (mainAudio.paused) drawWaveform(getPlayRatio());
     syncLyricScroll(mainAudio.currentTime || 0);
+    syncImmersiveLyrics(mainAudio.currentTime || 0);
   });
   mainAudio.addEventListener("ended", () => {
+    if (state.immersiveOpen && handleImmersiveEnded()) return;
     state.playing = false;
     stopWaveAnim();
     drawWaveform(getPlayRatio());

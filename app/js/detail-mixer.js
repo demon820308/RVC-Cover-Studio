@@ -21,7 +21,7 @@ export async function selectCover(id, autoplay = false) {
   } else if (autoplay) {
     state.heroMode = state.parsedLyrics.length ? "lyrics" : "cover";
   }
-  if (!state.detailOpen) setDetailOpen(true, false);
+  if (!state.detailOpen && !state.immersiveOpen) setDetailOpen(true, false);
   renderCovers();
   renderDetailDrawer();
   syncPlayerUI(changed || autoplay, autoplay);

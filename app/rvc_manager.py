@@ -849,11 +849,23 @@ class RvcManager:
         p = d / "lyrics.lrc"
         return p.read_text("utf-8") if p.is_file() else ""
 
-    def save_cover_lyrics(self, cover_id: str, text: str) -> None:
+    def get_cover_fia_lyrics(self, cover_id: str) -> str:
+        d = self._cover_dir(cover_id)
+        if d is None:
+            raise FileNotFoundError("翻唱记录不存在")
+        p = d / "lyrics.fia"
+        return p.read_text("utf-8") if p.is_file() else ""
+
+    def save_cover_lyrics(self, cover_id: str, text: str, fia: str | None = None) -> None:
         d = self._cover_dir(cover_id)
         if d is None:
             raise FileNotFoundError("翻唱记录不存在")
         _atomic_write_bytes(d / "lyrics.lrc", str(text or "").encode("utf-8"))
+        fia_path = d / "lyrics.fia"
+        if fia is not None and fia.strip():
+            _atomic_write_bytes(fia_path, fia.encode("utf-8"))
+        elif fia_path.is_file():
+            fia_path.unlink(missing_ok=True)
 
     def _build_align_cmd_and_env(self, cover_dir: Path, device_mode: str) -> tuple[list[str], dict[str, str]]:
         script = TOOLS_DIR / "align_lyrics.py"

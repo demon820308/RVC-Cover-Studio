@@ -46,6 +46,10 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
           <span class="rail-lbl" data-i18n="nav.train">音色训练</span>
         </button>
+        <button type="button" class="rail-btn" id="btn-immersive-open" data-i18n-title="nav.immersiveTitle" title="一键切换到沉浸式听歌界面">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          <span class="rail-lbl" data-i18n="nav.immersive">沉浸听歌</span>
+        </button>
         <button type="button" class="rail-btn" id="btn-logs-open" data-i18n-title="nav.logs" title="运行日志">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
           <span class="rail-lbl" data-i18n="nav.logs">运行日志</span>
@@ -389,6 +393,7 @@
             <input id="player-vol" type="range" min="0" max="1" step="0.02" value="1" data-i18n-title="player.volume" title="音量">
           </div>
         </div>
+        <button type="button" class="player-icon-btn" id="bar-immersive" data-i18n-title="nav.immersiveTitle" title="一键切换到沉浸式听歌界面"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></button>
         <button type="button" class="player-icon-btn" id="bar-detail" data-i18n-title="player.toggleDetail" title="展开/收起作品详情与歌词"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg></button>
       </div>
     </footer>
@@ -626,6 +631,11 @@
 <!-- Hidden Cover & Lyrics Upload Inputs -->
 <input type="file" id="cover-upload-input" accept="image/png,image/jpeg,image/webp" hidden>
 <input type="file" id="lyrics-import-input" accept=".txt,.lrc,text/plain" hidden>
+
+<!-- Immersive Listening View (Folia Renderer) -->
+<div id="immersive-view" class="immersive-view" hidden aria-hidden="true">
+  <iframe id="imm-frame" class="imm-frame" title="Immersive Player" allow="autoplay"></iframe>
+</div>
 
 <div id="toast" class="toast" hidden></div>
 

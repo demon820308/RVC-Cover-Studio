@@ -20,6 +20,9 @@ import {
   openCtxMenu, closeSettingsModal, closeMergeModal, renderMergeModal,
   syncSettingsMicTestBtn, initModals,
 } from "./modals.js";
+import {
+  initImmersivePlayer, openImmersive, closeImmersive, syncImmersiveUI,
+} from "./immersive-player.js";
 
 export function savePrefs() {
   if (state.restoringPrefs) return;
@@ -291,9 +294,10 @@ export function renderCovers() {
     </div>`;
   }
   $("covers-list").innerHTML = html;
+  syncImmersiveUI();
 }
 
-async function toggleLike(id) {
+export async function toggleLike(id) {
   const c = state.covers.find((x) => x.id === id);
   if (!c) return;
   const next = !c.liked;
@@ -486,6 +490,7 @@ export async function pollStatus() {
       const doneId = aj.cover_id || prevAlignId;
       if (aj.stage === "done" && doneId) {
         delete state.lyricsCache[doneId];
+        delete state.fiaCache[doneId];
         const c = state.covers.find((x) => x.id === doneId);
         if (c) c.has_lyrics = true;
         if (state.selectedCoverId === doneId) {
@@ -498,18 +503,23 @@ export async function pollStatus() {
         }
         renderCovers();
         renderDetailDrawer();
+        syncImmersiveUI();
         showToast(_tr("toast.alignDone"), "ok");
       } else if (aj.stage === "cancelled") {
         renderDetailDrawer();
+        syncImmersiveUI();
         showToast(_tr("toast.alignCancelled"));
       } else if (aj.error) {
         renderDetailDrawer();
+        syncImmersiveUI();
         showToast(_tr("toast.alignFail", { msg: aj.error }), "err");
       } else {
         renderDetailDrawer();
+        syncImmersiveUI();
       }
     } else if (alignChanged) {
       renderDetailDrawer();
+      syncImmersiveUI();
     }
     state.lastAlignActive = alignActive;
   } catch {}
@@ -731,6 +741,7 @@ document.addEventListener("keydown", (e) => {
     if (!$("modal-confirm").hidden) { closeConfirm(false); return; }
     if (!$("modal-merge").hidden) { if (!state.mergeBusy) closeMergeModal(); return; }
     if (!$("modal-settings").hidden) { if (!state.settingsMicTesting) closeSettingsModal(); return; }
+    if (state.immersiveOpen) { closeImmersive(); return; }
     $("modal-logs").hidden = true; $("ctx-menu").hidden = true; $("status-pop").hidden = true; $("filter-popover").classList.remove("open"); clearInterval(state.logTimer);
   }
 });
@@ -879,6 +890,10 @@ initPlayerLyrics();
 initDetailMixer();
 initRecorder();
 initModals();
+initImmersivePlayer();
+
+$("btn-immersive-open")?.addEventListener("click", openImmersive);
+$("bar-immersive")?.addEventListener("click", openImmersive);
 
 if (window.StudioI18n) {
   window.StudioI18n.init().then((loc) => {
@@ -895,6 +910,7 @@ if (window.StudioI18n) {
         renderCovers();
         renderDetailDrawer();
         syncPlayerUI(false, false);
+        syncImmersiveUI(true);
         renderJobTimer();
         renderRecModal();
         if (!$("modal-merge").hidden) renderMergeModal();
