@@ -13,8 +13,6 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any, Optional
@@ -182,9 +180,8 @@ def _kill_process_tree(proc: subprocess.Popen[Any]) -> None:
 
 
 class RvcManager:
-    def __init__(self, out_dir: Path, update_bridge_url: str = ""):
+    def __init__(self, out_dir: Path):
         self.out_dir = out_dir
-        self.update_bridge_url = update_bridge_url.rstrip("/")
         self.models_root = Path(os.environ.get("YOYO_MODELS_DIR", str(REPO_ROOT / "models")))
         self.runtime_root = Path(os.environ.get("YOYO_RUNTIME_DIR", str(REPO_ROOT / "runtime")))
         self.voice_models_dir = self.out_dir / "voice-models"
@@ -196,12 +193,10 @@ class RvcManager:
 
         self._lock = threading.RLock()  # reentrant: _append_log() is called while already holding the lock
         self._align_cond = threading.Condition(self._lock)
-        self._wake_lock = threading.Lock()
         self._proc: Optional[subprocess.Popen[str]] = None
         self._align_proc: Optional[subprocess.Popen[str]] = None
         self._cancelled = False
         self._align_cancelled = False
-        self._engine_sleeping_hint = False
         self._job_start_ts: float = 0.0
         self._job_end_ts: float = 0.0
         self._eta_updated_ts: float = 0.0
@@ -284,57 +279,6 @@ class RvcManager:
     def has_any_pretrained_base(self) -> bool:
         return any(ok for sr_map in self.pretrained_bases_status().values() for ok in sr_map.values())
 
-    def _call_bridge(self, method: str, path: str, timeout: float = 30.0) -> Optional[dict[str, Any]]:
-        if not self.update_bridge_url:
-            return None
-        req = urllib.request.Request(f"{self.update_bridge_url}{path}", method=method)
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        try:
-            with opener.open(req, timeout=timeout) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except Exception:
-            return None
-
-    def engine_state(self) -> str:
-        if not self.update_bridge_url:
-            return "running"
-        res = self._call_bridge("GET", "/engine/status", timeout=3.0)
-        if res and isinstance(res.get("state"), str):
-            st = res["state"]
-            self._engine_sleeping_hint = st == "sleeping"
-            return st
-        return "sleeping" if self._engine_sleeping_hint else "running"
-
-    def is_engine_sleeping(self) -> bool:
-        if not self.update_bridge_url:
-            return False
-        if not self._engine_sleeping_hint:
-            return False
-        return self.engine_state() == "sleeping"
-
-    def sleep_engine_for_gpu(self) -> None:
-        if not self.update_bridge_url:
-            return
-        if self.engine_state() != "running":
-            return
-        res = self._call_bridge("POST", "/engine/sleep", timeout=30.0)
-        if res and res.get("ok"):
-            self._engine_sleeping_hint = True
-
-    def wake_engine_if_sleeping(self) -> tuple[bool, str]:
-        if not self.update_bridge_url:
-            return True, ""
-        with self._wake_lock:
-            if self.engine_state() != "sleeping":
-                self._engine_sleeping_hint = False
-                return True, ""
-            res = self._call_bridge("POST", "/engine/wake", timeout=240.0)
-            if res and res.get("ok"):
-                self._engine_sleeping_hint = False
-                return True, ""
-            err = (res or {}).get("error") or "唤醒 ACE Music 引擎失败"
-            return False, str(err)
-
     def get_status(self) -> dict[str, Any]:
         now = time.time()
         with self._lock:
@@ -364,7 +308,6 @@ class RvcManager:
             "train_ready": venv_ready and weights_ready and self.has_any_pretrained_base(),
             "ready": venv_ready and weights_ready,
             "missing_weights": missing_weights,
-            "engine_state": self.engine_state(),
             "separator_models": separator_models,
             "pretrained_bases": self.pretrained_bases_status(),
             "system": self.get_system_stats(),
@@ -1403,7 +1346,6 @@ class RvcManager:
         kind: str,
         cmd: list[str],
         *,
-        sleep_engine: bool,
         cleanup_paths: list[Path],
         on_done=None,
     ) -> None:
@@ -1423,11 +1365,6 @@ class RvcManager:
                         self._job_end_ts = now
                         self._job.update({"active": False, "stage": "cancelled", "message": "任务已取消", "finished_at": int(now), "eta_sec": None})
                     return
-
-            if sleep_engine and self.update_bridge_url and self.engine_state() == "running":
-                with self._lock:
-                    self._job.update({"stage": "sleep", "progress": 0.02, "message": "正在释放主引擎显存..."})
-                self.sleep_engine_for_gpu()
 
             env = os.environ.copy()
             env["PYTHONIOENCODING"] = "utf-8"
@@ -1630,7 +1567,7 @@ class RvcManager:
         threading.Thread(
             target=self._run_worker_job,
             args=("install", cmd),
-            kwargs={"sleep_engine": False, "cleanup_paths": []},
+            kwargs={"cleanup_paths": []},
             daemon=True,
         ).start()
 
@@ -1691,7 +1628,6 @@ class RvcManager:
             target=self._run_worker_job,
             args=("train", cmd),
             kwargs={
-                "sleep_engine": True,
                 "cleanup_paths": [cleanup_dir] if cleanup_dir else [],
                 "on_done": _on_done,
             },
@@ -1821,7 +1757,6 @@ class RvcManager:
             target=self._run_worker_job,
             args=("convert", cmd),
             kwargs={
-                "sleep_engine": True,
                 "cleanup_paths": [cleanup_dir] if cleanup_dir else [],
                 "on_done": _on_done,
             },
@@ -1869,7 +1804,6 @@ class RvcManager:
             target=self._run_worker_job,
             args=("analyze", cmd),
             kwargs={
-                "sleep_engine": True,
                 "cleanup_paths": [cleanup_dir] if cleanup_dir else [],
                 "on_done": _on_done,
             },

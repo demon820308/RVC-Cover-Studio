@@ -30,7 +30,7 @@ import rvc_manager  # noqa: E402
 import voice_enhance  # noqa: E402
 
 OUT_DIR = Path(os.environ.get("YOYO_OUT_DIR", str(REPO_ROOT / "data"))).resolve()
-MGR = rvc_manager.RvcManager(out_dir=OUT_DIR, update_bridge_url="")
+MGR = rvc_manager.RvcManager(out_dir=OUT_DIR)
 
 MODEL_DEL_RE = re.compile(r"/api/studio/rvc/models/([A-Za-z0-9_-]{4,64})")
 COVER_AUDIO_RE = re.compile(r"/api/studio/rvc/covers/([A-Za-z0-9_-]{4,64})/(audio|vocals|vocals_dry|instrumental|backing)")

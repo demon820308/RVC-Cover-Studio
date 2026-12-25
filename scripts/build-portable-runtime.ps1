@@ -58,6 +58,14 @@ if ($PyPiIndex) {
 & $uvExe @pipArgs
 if ($LASTEXITCODE -ne 0) { throw "uv pip install failed." }
 
+# resemble-enhance declares training-only deps (deepspeed/gradio/pandas) that fail on Windows; voice_enhance.py stubs them at runtime.
+$resembleArgs = @("pip", "install", "--python", $pyExe, "--no-deps", "resemble-enhance==0.0.1")
+if ($PyPiIndex) {
+    $resembleArgs += @("--index-url", $PyPiIndex)
+}
+& $uvExe @resembleArgs
+if ($LASTEXITCODE -ne 0) { throw "uv pip install resemble-enhance (--no-deps) failed." }
+
 # Write readiness stamp
 $reqHash = (Get-FileHash -LiteralPath $Requirements -Algorithm SHA256).Hash.ToLowerInvariant()
 $readyJson = @{

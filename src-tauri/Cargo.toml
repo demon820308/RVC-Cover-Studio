@@ -1,6 +1,6 @@
 [package]
 name = "yoyo-rvc-studio"
-version = "0.1.0"
+version = "0.1.1"
 description = "Open-source RVC v2 voice training and full-song cover studio"
 authors = ["YoYo-RVC-Cover Contributors"]
 license = "MIT"

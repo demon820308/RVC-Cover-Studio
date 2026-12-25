@@ -268,6 +268,20 @@ pub fn install_runtime_and_models(
             cmd_pip.args(["--index-url", idx]);
         }
         stream_cmd(app, cmd_pip, "deps", 22.0, 38.0)?;
+
+        // resemble-enhance declares training-only deps (deepspeed/gradio/pandas) that fail on Windows; voice_enhance.py stubs them at runtime.
+        let mut cmd_resemble = Command::new(&uv_exe);
+        cmd_resemble
+            .args(["pip", "install", "--python"])
+            .arg(&py_exe)
+            .args(["--no-deps", "resemble-enhance==0.0.1"])
+            .env("UV_CACHE_DIR", &uv_cache);
+        if let Some(proxy) = cfg.http_proxy.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            cmd_resemble.env("HTTP_PROXY", proxy).env("HTTPS_PROXY", proxy);
+        } else if let Some(idx) = net.as_ref().and_then(|n| n.recommended_pypi_index.as_deref()) {
+            cmd_resemble.args(["--index-url", idx]);
+        }
+        stream_cmd(app, cmd_resemble, "deps", 38.0, 42.0)?;
         let _ = fs::write(runtime_dir.join("ready"), "{\"python\":\"3.11\"}\n");
     }
 
