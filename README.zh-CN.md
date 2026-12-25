@@ -111,6 +111,12 @@
 - **高级 DSP 效果链**：内置齿音消除（De-esser）、噪声门限（Gate）、浑浊低频调节（Mud EQ）、低切（Low-cut）、压缩（Comp）与延迟（Delay）。
 - **Windows 文件安全优化**：已优化文件替换与 Range 分片释放，避免试听/合并时出现文件占用冲突。
 
+### 🎧 沉浸听歌模式（Folia 可视化引擎）
+- **一键全屏切换**：可从侧边栏或底部播放器直接切入沉浸听歌界面（`app/immersive/`），支持**全部作品 / 已喜欢**播放列表与列表循环 / 单曲循环 / 随机播放。
+- **19 种歌词可视化样式 & 5 种动态背景**：内置流光、静止、调谐、心象、云阶、浮名、莫奈、群唱、倾诉、回环、镜台、时计、商籁、凝彩、绘光、雾笺、隐喻、花火、町景 19 种歌词样式，以及通用流光、莫奈、漫游、隐现、空 5 种动态背景。
+- **在线歌词代理与 `.fia` 逐字歌词**：内置本地在线歌词搜索与下载代理（`/api/lyric-proxy`），可与本地 `MMS_FA` 强制对齐配合保存 `.lrc` / `.fia` 歌词。
+- **AI 双色主题生成**：可选接入 OpenAI 兼容接口或本地 Ollama（`app/ai_theme.py`），按歌曲意境生成亮/暗双色主题、逐词配色与情绪描述，支持连通性测试与模型列表拉取（默认不启用，仅手动触发）。
+
 ### 📝 异步歌词对齐与桌面体验
 - **异步歌词强制对齐**：基于 `MMS_FA`（`app/align_lyrics.py`）自动为翻唱成品生成时间戳歌词，支持播放页滚动高亮、`-0.5s / +0.5s` 手动校准与在线编辑。
 - **波形多轨播放器**：底部固定波形条支持拖拽跳转与 `成品` / `人声` / `伴奏` 三轨秒切。
@@ -131,6 +137,13 @@
 ---
 
 ## ⚡ 快速启动
+
+### 直接下载预构建版本（推荐）
+
+前往 [GitHub Releases](https://github.com/demon820308/RVC-Cover-Studio/releases) 下载最新 Windows 版本：
+- **NSIS 在线安装包**：`YoYo-RVC-Studio_<version>_x64-setup.exe`
+- **便携绿色压缩包**：`YoYo-RVC-Studio_<version>_x64-portable.zip`
+- **校验文件**：`SHA256SUMS.txt`
 
 ### 开发 / 命令行模式
 
@@ -172,18 +185,22 @@ YoYo-RVC-Cover/
 │   │   ├── detail-mixer.js    # 详情抽屉、四轨实时调音台与 WebAudio DSP
 │   │   ├── player-lyrics.js   # 波形渲染、歌词滚动与播放器同步
 │   │   ├── recorder.js        # 48kHz 录音棚、电平监测与素材润色
-│   │   └── modals.js          # 右键菜单、设置弹窗与模型融合弹窗
+│   │   ├── modals.js          # 右键菜单、设置弹窗与模型融合弹窗
+│   │   └── immersive-player.js # 沉浸式 Folia 播放器桥接与遮罩层
+│   ├── immersive/             # 预构建的 Folia 沉浸播放器与可视化资源
 │   ├── rvc_studio.py          # 本地 HTTP 服务入口
 │   ├── rvc_manager.py         # 模型/翻唱/任务生命周期管理
 │   ├── rvc_worker.py          # GPU 推理与训练后台工作进程
 │   ├── voice_enhance.py       # Studio EQ / Resemble Enhance 人声润色
 │   ├── align_lyrics.py        # 异步 MMS_FA 歌词强制对齐
+│   ├── ai_theme.py            # 可选 LLM 代理（AI 亮/暗双色主题生成）
 │   └── rvc/                   # fairseq-free RVC v2 核心实现
 ├── runtime/                   # 内嵌独立 Python 3.11（CUDA 12.4）与 uv.exe
 ├── models/                    # 预训练权重与分离模型（rvc/、separator/、resemble-enhance/）
 ├── data/                      # 用户数据（voice-models/、voice-covers/、tmp/）
 ├── assets/                    # 应用图标、内置封面与 README 展示素材（assets/readme/）
-├── scripts/                   # 启动、运行时构建、在线/离线打包与 i18n 校验脚本
+├── scripts/                   # 启动、运行时构建、在线/离线打包、i18n 校验脚本
+│   └── folia-embed/           # Folia 嵌入包装源码与 Vite 配置
 └── tests/                     # 阶段测试、模型融合、分离缓存、增强与 DSP 测试
 ```
 
@@ -230,7 +247,7 @@ runtime\python\python.exe tests\test_enhancements.py
 
 ## 📄 开源协议与致谢
 
-本项目自身代码采用 [MIT License](LICENSE)。所有音频均在本地 NVIDIA GPU 上处理，**请仅使用您拥有合法授权的人声与音频素材**。
+本项目自身代码采用 [MIT License](LICENSE)。所有音频处理 100% 在本地 NVIDIA GPU 上完成，**请仅使用您拥有合法授权的人声与音频素材**；仅在主动使用在线歌词搜索或自行配置的 AI 主题接口时，才会发送歌名/歌词等元数据。
 
 上游开源项目与模型致谢：
 - [RVC v2](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) (MIT)

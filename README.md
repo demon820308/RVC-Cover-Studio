@@ -111,6 +111,12 @@
 - **Advanced DSP Chain**: De-esser, Noise Gate, Mud EQ, Low-cut, Compressor, and Delay.
 - **Windows File Safety**: Optimized atomic file replacement and HTTP Range handle cleanup to prevent file-locking conflicts during playback and merging.
 
+### 🎧 Immersive Listening Mode (Folia Renderer)
+- **One-Click Fullscreen Switch**: Toggle straight from the sidebar or bottom player bar into the immersive player (`app/immersive/`), with **All Covers** / **Liked** playlists and repeat/shuffle controls.
+- **19 Lyric Visualizers & 5 Dynamic Backdrops**: Choose from Luminous, Still, Tune, Mindscape, Partita, Fume, Monet, Cappella, Tilt, Claddagh, Diorama, Pendolo, Sonnet, Tempera, Lumiere, Nebbia, Metaphor, Hanabi, and Machi, paired with 5 dynamic backdrops (Common, Monet, Nomand, Latent, Sora).
+- **Online Lyric Proxy & `.fia` Word-Level Lyrics**: Built-in local proxy (`/api/lyric-proxy`) for online lyric search and download, saving `.lrc` / `.fia` lyrics alongside local `MMS_FA` forced alignment.
+- **AI Dual-Mode Theme Generator**: Optional OpenAI-compatible / local Ollama endpoint (`app/ai_theme.py`) generates synced light/dark palettes, word colors, and mood themes, with connection testing and model list lookup (strictly opt-in).
+
 ### 📝 Async Lyrics Alignment & Desktop Shell
 - **Async Forced Alignment**: Powered by `MMS_FA` (`app/align_lyrics.py`) for automatic timestamped lyrics, with live scrolling, `-0.5s / +0.5s` offset nudge, reset, and inline editing.
 - **Waveform Multi-Stem Player**: Bottom bar supports seeking and instant switching between `Mix`, `Vocal`, and `Inst`.
@@ -131,6 +137,13 @@
 ---
 
 ## ⚡ Quick Start
+
+### Prebuilt Windows Release (Recommended)
+
+Download the latest build from [GitHub Releases](https://github.com/demon820308/RVC-Cover-Studio/releases):
+- **NSIS Online Installer**: `YoYo-RVC-Studio_<version>_x64-setup.exe`
+- **Portable Archive**: `YoYo-RVC-Studio_<version>_x64-portable.zip`
+- **Checksums**: `SHA256SUMS.txt`
 
 ### Dev / CLI Mode
 
@@ -172,18 +185,22 @@ YoYo-RVC-Cover/
 │   │   ├── detail-mixer.js    # Detail drawer, 4-track live mixer & WebAudio DSP
 │   │   ├── player-lyrics.js   # Waveform renderer, lyrics sync & player
 │   │   ├── recorder.js        # 48kHz recording booth, level meter & polish
-│   │   └── modals.js          # Context menu, settings & model merge dialogs
+│   │   ├── modals.js          # Context menu, settings & model merge dialogs
+│   │   └── immersive-player.js # Immersive Folia player bridge & overlay
+│   ├── immersive/             # Prebuilt Folia immersive player & visualizers
 │   ├── rvc_studio.py          # Local HTTP server entry
 │   ├── rvc_manager.py         # Model / cover / job lifecycle manager
 │   ├── rvc_worker.py          # Background GPU training & inference worker
 │   ├── voice_enhance.py       # Studio EQ / Resemble Enhance vocal polish
 │   ├── align_lyrics.py        # Async MMS_FA lyrics forced alignment
+│   ├── ai_theme.py            # Optional LLM proxy for AI dual light/dark themes
 │   └── rvc/                   # fairseq-free RVC v2 core
 ├── runtime/                   # Embedded standalone Python 3.11 (CUDA 12.4) & uv.exe
 ├── models/                    # Pretrained weights & separators (rvc/, separator/, resemble-enhance/)
 ├── data/                      # User data (voice-models/, voice-covers/, tmp/)
 ├── assets/                    # App icon, built-in covers & README visuals (assets/readme/)
-├── scripts/                   # Start, portable runtime build, online/offline packaging & i18n check
+├── scripts/                   # Start, runtime build, packaging, i18n check & folia-embed/
+│   └── folia-embed/           # Folia embed wrapper source & Vite config
 └── tests/                     # Stage, model merge, separation cache, enhance & DSP tests
 ```
 
@@ -230,7 +247,7 @@ runtime\python\python.exe tests\test_enhancements.py
 
 ## 📄 License & Credits
 
-Source code in this repository is licensed under the [MIT License](LICENSE). All audio is processed locally on your NVIDIA GPU — **please only use vocals and audio you have legal rights to process**.
+Source code in this repository is licensed under the [MIT License](LICENSE). All audio processing stays 100% local on your NVIDIA GPU — **please only use vocals and audio you have legal rights to process**. Optional online lyric lookup and user-configured AI theme endpoints send only song metadata/lyrics when explicitly used.
 
 Upstream open-source projects and model credits:
 - [RVC v2](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) (MIT)
