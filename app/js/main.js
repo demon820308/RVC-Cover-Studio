@@ -1,9 +1,9 @@
 // Main entry point: prefs, navigation, library/model rendering, job polling, and global events.
 import {
-  $, esc, _tr, api, uploadFile, fmtSec, fmtClock, fmtShortPitch, fmtRange, coverDay,
+  $, esc, _tr, api, uploadFile, downloadCoverAudio, fmtSec, fmtClock, fmtShortPitch, fmtRange, coverDay,
   getCoverUrl, loadLyricCal, saveLyricCal, askConfirm, closeConfirm, showToast,
   STORE_KEY, PREF_IDS, CONV_PRESETS, MIX_DEFAULTS,
-  PLAY_SVG, PAUSE_SVG, LIKE_SVG, MORE_SVG,
+  PLAY_SVG, PAUSE_SVG, LIKE_SVG, DOWNLOAD_SVG, MORE_SVG,
   mainAudio, recState, state,
 } from "./state.js";
 import { drawWaveform, loadWaveform, loadLyrics, syncPlayerUI, stepCover, initPlayerLyrics } from "./player-lyrics.js";
@@ -17,7 +17,7 @@ import {
   closeRecModal, renderRecModal, initRecorder,
 } from "./recorder.js";
 import {
-  openCtxMenu, closeSettingsModal, closeMergeModal, renderMergeModal,
+  openCtxMenu, openDlMenu, closeDlMenu, closeSettingsModal, closeMergeModal, renderMergeModal,
   syncSettingsMicTestBtn, initModals,
 } from "./modals.js";
 import {
@@ -289,7 +289,10 @@ export function renderCovers() {
       </div>
       <div class="song-actions-col">
         <button type="button" class="icon-only hover-only-act" data-menu-cid="${esc(c.id)}" title="${esc(_tr("lib.moreActs"))}">${MORE_SVG}</button>
-        <button type="button" class="icon-only hover-only-act like-btn ${c.liked ? "active" : ""}" data-like-cid="${esc(c.id)}" title="${esc(_tr(c.liked ? "lib.unlike" : "lib.like"))}">${LIKE_SVG}</button>
+        <div class="song-actions-row">
+          <button type="button" class="icon-only hover-only-act" data-dl-cid="${esc(c.id)}" title="${esc(_tr("ctx.download"))}">${DOWNLOAD_SVG}</button>
+          <button type="button" class="icon-only hover-only-act like-btn ${c.liked ? "active" : ""}" data-like-cid="${esc(c.id)}" title="${esc(_tr(c.liked ? "lib.unlike" : "lib.like"))}">${LIKE_SVG}</button>
+        </div>
       </div>
     </div>`;
   }
@@ -527,7 +530,7 @@ export async function pollStatus() {
 
 // Global click delegation
 document.addEventListener("click", async (e) => {
-  if (!e.target.closest("#ctx-menu") && !e.target.closest("[data-menu-cid]")) $("ctx-menu").hidden = true;
+  if (!e.target.closest("#ctx-menu") && !e.target.closest("#dl-menu") && !e.target.closest("[data-menu-cid]") && !e.target.closest("[data-dl-cid]")) { $("ctx-menu").hidden = true; closeDlMenu(); }
   if (!e.target.closest("#status-pop") && !e.target.closest("#btn-status-pill")) $("status-pop").hidden = true;
   if (!e.target.closest(".filter-anchor")) $("filter-popover").classList.remove("open");
 
@@ -544,6 +547,8 @@ document.addEventListener("click", async (e) => {
   const tab = e.target.closest(".seg-tab[data-tab]");
   if (tab) return switchTab(tab.dataset.tab);
 
+  const dlBtn = e.target.closest("[data-dl-cid]");
+  if (dlBtn) return openDlMenu(dlBtn.dataset.dlCid, dlBtn);
   const likeBtn = e.target.closest("[data-like-cid]");
   if (likeBtn) return toggleLike(likeBtn.dataset.likeCid);
   const menuBtn = e.target.closest("[data-menu-cid]");
@@ -578,9 +583,21 @@ document.addEventListener("click", async (e) => {
     return;
   }
 
+  const dlFmt = e.target.closest("[data-dl-fmt]");
+  if (dlFmt) {
+    const id = state.ctxCoverId;
+    const fmt = dlFmt.dataset.dlFmt;
+    closeDlMenu();
+    $("ctx-menu").hidden = true;
+    const c = state.covers.find((x) => x.id === id);
+    if (c) downloadCoverAudio(c, "audio", fmt);
+    return;
+  }
+
   const ctx = e.target.closest("[data-ctx]");
   if (ctx) {
     const act = ctx.dataset.ctx, id = state.ctxCoverId;
+    closeDlMenu();
     $("ctx-menu").hidden = true;
     const c = state.covers.find((x) => x.id === id);
     if (!c) return;
@@ -742,7 +759,7 @@ document.addEventListener("keydown", (e) => {
     if (!$("modal-merge").hidden) { if (!state.mergeBusy) closeMergeModal(); return; }
     if (!$("modal-settings").hidden) { if (!state.settingsMicTesting) closeSettingsModal(); return; }
     if (state.immersiveOpen) { closeImmersive(); return; }
-    $("modal-logs").hidden = true; $("ctx-menu").hidden = true; $("status-pop").hidden = true; $("filter-popover").classList.remove("open"); clearInterval(state.logTimer);
+    $("modal-logs").hidden = true; $("ctx-menu").hidden = true; closeDlMenu(); $("status-pop").hidden = true; $("filter-popover").classList.remove("open"); clearInterval(state.logTimer);
   }
 });
 

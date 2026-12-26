@@ -26,6 +26,7 @@ export const MIX_DEFAULTS = { voc: "0", inst: "0", back: "0", rev: "0.15", pres:
 export const PLAY_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86a1 1 0 0 0-1.52.85Z"/></svg>`;
 export const PAUSE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>`;
 export const LIKE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H2v10Zm20-9.5a2 2 0 0 0-2-2h-5.31l.85-4.08.03-.32c0-.41-.17-.79-.44-1.06L14.17 2 7.59 8.59C7.22 8.95 7 9.45 7 10v9a2 2 0 0 0 2 2h8.18a2 2 0 0 0 1.85-1.24l2.8-6.71c.11-.27.17-.56.17-.86v-1.69Z"/></svg>`;
+export const DOWNLOAD_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>`;
 export const MORE_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
 export const CLOSE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
 export const EXPAND_SVG = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>`;
@@ -131,6 +132,57 @@ export async function api(url, opts = {}) {
   try { data = await res.json(); } catch {}
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
+}
+
+export const EXPORT_FORMATS = ["mp3", "flac", "wav", "ogg", "m4a", "opus"];
+
+export async function downloadCoverAudio(cover, kind = "audio", fmt = "wav") {
+  if (!cover) return;
+  const f = EXPORT_FORMATS.includes(fmt) ? fmt : "wav";
+  const base = String(cover.title || cover.id || "cover").replace(/[<>:"/\\|?*\x00-\x1f]+/g, "_").trim() || "cover";
+  const safeName = `${kind === "audio" ? base : `${base}-${kind}`}.${f}`;
+  const url = `${cover.audio_url}?download=1&format=${encodeURIComponent(f)}`;
+
+  if (typeof window.showSaveFilePicker === "function") {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: safeName });
+      showToast(_tr("toast.dlSaving"), "");
+      const writable = await handle.createWritable();
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `HTTP ${res.status}`);
+        }
+        if (res.body && writable.write) {
+          await res.body.pipeTo(writable);
+        } else {
+          await writable.write(await res.blob());
+          await writable.close();
+        }
+      } catch (err) {
+        await writable.abort().catch(() => {});
+        throw err;
+      }
+      showToast(_tr("toast.dlSaved", { name: handle.name || safeName }), "ok");
+      return;
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+      // Tauri WebView2 may block showSaveFilePicker; fall through to backend save.
+    }
+  }
+
+  showToast(_tr("toast.dlSavingFolder"), "");
+  try {
+    const data = await api("/api/studio/save-download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cover_id: cover.id, kind, format: f, filename: safeName }),
+    });
+    showToast(_tr("toast.dlSavedFolder", { name: data.filename || safeName }), "ok");
+  } catch (err) {
+    showToast(_tr("toast.dlFailed", { msg: err?.message || String(err) }), "err");
+  }
 }
 
 export async function uploadFile(file) {

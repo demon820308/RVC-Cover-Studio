@@ -134,7 +134,7 @@ impl ServiceSupervisor {
 
         let mut cmd = Command::new(&py);
         cmd.arg(&script)
-            .args(["--port", "0", "--no-browser"])
+            .args(["--no-browser"])
             .env("PYTHONIOENCODING", "utf-8")
             .env("YOYO_OUT_DIR", data_dir.join("data"))
             .env("YOYO_MODELS_DIR", data_dir.join("models"))

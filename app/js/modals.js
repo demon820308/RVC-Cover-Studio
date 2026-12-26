@@ -2,23 +2,49 @@
 import {
   $, esc, _tr, api, fmtBytes, askConfirm, closeConfirm,
   hasConfirmRequireText, isConfirmRequireMatched, showToast,
-  STORE_KEY, MIC_STORE_KEY, state,
+  EXPORT_FORMATS, STORE_KEY, MIC_STORE_KEY, state,
 } from "./state.js";
 import { refreshRecDevices, setPreferredMicId, startMicPipeline, teardownMicPipeline } from "./recorder.js";
 import { refreshLists, renderModels, savePrefs } from "./main.js";
 
 let mergeItems = [];
 
+export function closeDlMenu() {
+  const d = $("dl-menu");
+  if (d) d.hidden = true;
+}
+
+export function openDlMenu(cid, anchorEl) {
+  const d = $("dl-menu");
+  if (!d) return;
+  if (!d.hidden && state.ctxCoverId === cid) {
+    d.hidden = true;
+    return;
+  }
+  $("ctx-menu").hidden = true;
+  state.ctxCoverId = cid;
+  d.innerHTML = EXPORT_FORMATS.map((fmt) =>
+    `<button type="button" class="ctx-item" data-dl-fmt="${fmt}"><span>${fmt.toUpperCase()}</span></button>`
+  ).join("");
+  d.hidden = false;
+  const ar = anchorEl.getBoundingClientRect();
+  const rect = d.getBoundingClientRect();
+  const left = Math.min(window.innerWidth - rect.width - 10, Math.max(8, ar.right - rect.width));
+  const top = ar.bottom + 6 + rect.height > window.innerHeight ? Math.max(8, ar.top - rect.height - 6) : ar.bottom + 6;
+  d.style.left = `${left}px`;
+  d.style.top = `${top}px`;
+}
+
 export function openCtxMenu(cid, x, y) {
   const c = state.covers.find((k) => k.id === cid);
   if (!c) return;
+  closeDlMenu();
   state.ctxCoverId = cid;
   const m = $("ctx-menu");
   m.innerHTML = `
     <button class="ctx-item" data-ctx="play">${esc(_tr("ctx.playMix"))}</button>
     ${c.has_vocals ? `<button class="ctx-item" data-ctx="vocals">${esc(_tr("ctx.playVocals"))}</button>` : ""}
     ${c.has_inst ? `<button class="ctx-item" data-ctx="inst">${esc(_tr("ctx.playInst"))}</button>` : ""}
-    <a class="ctx-item" href="${esc(c.audio_url)}?download=1" download>${esc(_tr("ctx.downloadWav"))}</a>
     <hr class="ctx-sep">
     <button class="ctx-item" data-ctx="like">${esc(_tr(c.liked ? "lib.unlike" : "lib.like"))}</button>
     <button class="ctx-item" data-ctx="rename">${esc(_tr("ctx.rename"))}</button>

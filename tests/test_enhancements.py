@@ -189,8 +189,45 @@ def test_remix_gate_mud_ducking() -> None:
         assert listed[cid]["ducking"] == 1.0 and "gate" in listed[cid] and "mud_db" in listed[cid] and "deesser" in listed[cid]
 
 
+def test_fixed_default_port_and_fallback() -> None:
+    from unittest.mock import patch
+
+    # 1. Explicit port 0 binds an ephemeral port
+    srv0 = rvc_studio._create_server(0)
+    try:
+        assert srv0.server_address[1] > 0
+    finally:
+        srv0.server_close()
+
+    # 2. Default (None) binds DEFAULT_PORT when available, or a valid fallback port if in use
+    srv_def = rvc_studio._create_server(None)
+    try:
+        assert srv_def.server_address[1] > 0
+    finally:
+        srv_def.server_close()
+
+    # 3. When DEFAULT_PORT raises OSError, falls back to ephemeral port 0
+    real_server = rvc_studio.ThreadingHTTPServer
+    seen_ports: list[int] = []
+
+    def _fake_server(addr, handler):
+        seen_ports.append(addr[1])
+        if addr[1] == rvc_studio.DEFAULT_PORT:
+            raise OSError("address already in use")
+        return real_server(addr, handler)
+
+    with patch.object(rvc_studio, "ThreadingHTTPServer", side_effect=_fake_server):
+        srv_fb = rvc_studio._create_server(None)
+        try:
+            assert seen_ports == [rvc_studio.DEFAULT_PORT, 0]
+            assert srv_fb.server_address[1] > 0
+        finally:
+            srv_fb.server_close()
+
+
 if __name__ == "__main__":
     test_js_module_routes()
+    test_fixed_default_port_and_fallback()
     test_remix_deesser_attenuates_sibilance()
     test_remix_gate_mud_ducking()
     test_align_vram_staggering_and_cli()

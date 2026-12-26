@@ -13,6 +13,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -53,6 +54,23 @@ RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)")
 MAX_UPLOAD_BYTES = 512 * 1024 * 1024  # 512 MB
 MAX_COVER_BYTES = 10 * 1024 * 1024  # 10 MB
 AUDIO_EXTS = {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".opus", ".aac", ".wma"}
+EXPORT_AUDIO_TYPES: dict[str, str] = {
+    "wav": "audio/wav",
+    "mp3": "audio/mpeg",
+    "flac": "audio/flac",
+    "ogg": "audio/ogg",
+    "m4a": "audio/mp4",
+    "opus": "audio/ogg",
+}
+_FFMPEG_ARGS: dict[str, list[str]] = {
+    "mp3": ["-c:a", "libmp3lame", "-b:a", "320k"],
+    "flac": ["-c:a", "flac"],
+    "ogg": ["-c:a", "libvorbis", "-q:a", "6"],
+    "m4a": ["-c:a", "aac", "-b:a", "256k", "-f", "mp4"],
+    "opus": ["-c:a", "libopus", "-b:a", "192k"],
+}
+_EXPORT_LOCKS: dict[tuple[str, str], threading.Lock] = {}
+_EXPORT_LOCKS_GUARD = threading.Lock()
 SESSION_TOKEN = os.environ.get("YOYO_SESSION_TOKEN", "").strip() or secrets.token_urlsafe(24)
 AUTH_ENABLED = True
 
@@ -61,6 +79,53 @@ def _safe_filename(raw: str) -> str:
     name = urllib.parse.unquote(raw or "").strip().replace("\\", "/").split("/")[-1]
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name).strip(". ")
     return name[:120] if name else "audio.bin"
+
+
+def _ensure_exported_audio(src: Path, fmt: str) -> Path:
+    fmt = fmt.lower().lstrip(".")
+    if fmt == "wav":
+        return src
+    if fmt not in _FFMPEG_ARGS:
+        raise ValueError(f"不支持的导出格式：{fmt}")
+    out_path = src.with_name(f"export-{src.stem}.{fmt}")
+    key = (str(out_path), fmt)
+    with _EXPORT_LOCKS_GUARD:
+        lock = _EXPORT_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        if out_path.is_file() and out_path.stat().st_mtime >= src.stat().st_mtime:
+            return out_path
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise FileNotFoundError(f"未找到 ffmpeg，无法导出 {fmt.upper()} 格式")
+        tmp = out_path.with_name(f".{out_path.name}.{os.getpid()}.part.{fmt}")
+        try:
+            res = subprocess.run(
+                [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(src), *_FFMPEG_ARGS[fmt], str(tmp)],
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+            if res.returncode != 0:
+                raise RuntimeError(res.stderr.strip() or f"ffmpeg exit {res.returncode}")
+            os.replace(tmp, out_path)
+            return out_path
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
+
+
+def _cover_download_name(cover_id: str, kind: str, fmt: str) -> str:
+    title = ""
+    meta_path = MGR.voice_covers_dir / cover_id / "meta.json"
+    if meta_path.is_file():
+        try:
+            title = str(json.loads(meta_path.read_text(encoding="utf-8")).get("title") or "").strip()
+        except Exception:
+            pass
+    base = title or cover_id
+    if kind != "audio":
+        base = f"{base}-{kind}"
+    return _safe_filename(f"{base}.{fmt}")
 
 
 _BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -156,9 +221,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "无效的 JSON 请求"})
             return None
 
-    def _serve_audio(self, path: Path, download_name: str, as_attachment: bool) -> None:
+    def _serve_audio(self, path: Path, download_name: str, as_attachment: bool, content_type: str = "audio/wav") -> None:
         size = path.stat().st_size
         disp = "attachment" if as_attachment else "inline"
+        ascii_name = re.sub(r'[^\x20-\x7e]|["\\]', "_", download_name) or f"audio{path.suffix}"
+        utf8_name = urllib.parse.quote(download_name, safe="")
         range_hdr = self.headers.get("Range")
         start, end = 0, size - 1
         status = HTTPStatus.OK
@@ -181,9 +248,9 @@ class Handler(BaseHTTPRequestHandler):
                 status = HTTPStatus.PARTIAL_CONTENT
         length = end - start + 1
         self.send_response(status)
-        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Type", content_type)
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Disposition", f'{disp}; filename="{download_name}"')
+        self.send_header("Content-Disposition", f'{disp}; filename="{ascii_name}"; filename*=UTF-8\'\'{utf8_name}')
         self.send_header("Content-Length", str(length))
         if status == HTTPStatus.PARTIAL_CONTENT:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
@@ -395,7 +462,17 @@ class Handler(BaseHTTPRequestHandler):
             if wav is None:
                 return self._send_json(HTTPStatus.NOT_FOUND, {"error": "翻唱音频不存在"})
             qs = urllib.parse.parse_qs(parsed.query)
-            return self._serve_audio(wav, f"{m[1]}-{m[2]}.wav", qs.get("download") == ["1"])
+            fmt = (qs.get("format") or ["wav"])[0].strip().lower()
+            if fmt not in EXPORT_AUDIO_TYPES:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"不支持的导出格式：{fmt}"})
+            try:
+                audio_path = _ensure_exported_audio(wav, fmt)
+            except FileNotFoundError as err:
+                return self._send_json(HTTPStatus.NOT_IMPLEMENTED, {"error": str(err)})
+            except Exception as err:
+                return self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{fmt.upper()} 转码失败：{err}"})
+            dl_name = _cover_download_name(m[1], m[2], fmt)
+            return self._serve_audio(audio_path, dl_name, qs.get("download") == ["1"], EXPORT_AUDIO_TYPES[fmt])
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not Found"})
 
     def do_POST(self) -> None:
@@ -695,7 +772,45 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as err:
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
 
+        if p == "/api/studio/save-download":
+            return self._handle_save_download(body)
+
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not Found"})
+
+    def _handle_save_download(self, body: dict[str, Any]) -> None:
+        cover_id = str(body.get("cover_id") or "").strip()
+        kind = str(body.get("kind") or "audio").strip()
+        fmt = str(body.get("format") or "wav").strip().lower()
+        if fmt not in EXPORT_AUDIO_TYPES:
+            return self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"不支持的导出格式：{fmt}"})
+        if kind not in ("audio", "vocals", "vocals_dry", "instrumental", "backing"):
+            return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "无效的音轨类型"})
+        wav = MGR.get_cover_audio_path(cover_id, kind)
+        if wav is None:
+            return self._send_json(HTTPStatus.NOT_FOUND, {"error": "翻唱音频不存在"})
+        try:
+            src = _ensure_exported_audio(wav, fmt)
+        except FileNotFoundError as err:
+            return self._send_json(HTTPStatus.NOT_IMPLEMENTED, {"error": str(err)})
+        except Exception as err:
+            return self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{fmt.upper()} 转码失败：{err}"})
+        suggested = _safe_filename(str(body.get("filename") or "")) if body.get("filename") else _cover_download_name(cover_id, kind, fmt)
+        stem = Path(suggested).stem or cover_id
+        downloads_dir = Path.home() / "Downloads"
+        downloads_dir.mkdir(parents=True, exist_ok=True)
+        dest = downloads_dir / f"{stem}.{fmt}"
+        idx = 1
+        while dest.exists():
+            dest = downloads_dir / f"{stem} ({idx}).{fmt}"
+            idx += 1
+        tmp = downloads_dir / f".{dest.name}.{os.getpid()}.part"
+        try:
+            shutil.copyfile(src, tmp)
+            os.replace(tmp, dest)
+            return self._send_json(HTTPStatus.OK, {"ok": True, "filename": dest.name, "path": str(dest)})
+        except Exception as err:
+            tmp.unlink(missing_ok=True)
+            return self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"保存失败：{err}"})
 
     def _handle_upload(self) -> None:
         try:
@@ -862,16 +977,28 @@ def _open_window(url: str) -> None:
     webbrowser.open(url)
 
 
+DEFAULT_PORT = 18765
+
+
+def _create_server(port: int | None) -> ThreadingHTTPServer:
+    if port is not None:
+        return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", DEFAULT_PORT), Handler)
+    except OSError:
+        return ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+
+
 def main() -> int:
     global AUTH_ENABLED
     ap = argparse.ArgumentParser(description="YoYo 独立人声训练与翻唱工作台")
-    ap.add_argument("--port", type=int, default=0, help="监听端口（默认 0 自动分配空闲端口）")
+    ap.add_argument("--port", type=int, default=None, help=f"监听端口（默认 {DEFAULT_PORT}，被占用时自动分配空闲端口；传 0 强制随机）")
     ap.add_argument("--no-browser", action="store_true", help="仅启动服务，不自动打开窗口")
     ap.add_argument("--no-auth", action="store_true", help="关闭本地会话令牌校验（仅调试用）")
     args = ap.parse_args()
     AUTH_ENABLED = not args.no_auth
 
-    srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    srv = _create_server(args.port)
     port = srv.server_address[1]
     base_url = f"http://127.0.0.1:{port}"
     url = f"{base_url}/?token={SESSION_TOKEN}" if AUTH_ENABLED else base_url
